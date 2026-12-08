@@ -1,0 +1,37 @@
+{
+  "note": "Consolidated versions from EUR-Lex. They are documentation tools with no legal effect; only the texts published in the Official Journal of the European Union are authentic. Reuse is authorised provided the source is acknowledged (EUR-Lex legal notice).",
+  "sources": [
+    {
+      "key": "gdpr",
+      "instrument": "GDPR",
+      "title": "Regulation (EU) 2016/679 (General Data Protection Regulation)",
+      "celex": "32016R0679",
+      "consolidated_celex": "02016R0679-20160504",
+      "version_date": "2016-05-04",
+      "includes": [
+        "Corrigendum, OJ L 127, 23.5.2018, p. 2"
+      ],
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02016R0679-20160504",
+      "file": "gdpr.html",
+      "bytes": 464606,
+      "sha256": "4aa8101c31332713d4e23503d80f969a27b1e53bda2f4f31635c9d46e229c7df",
+      "retrieved_at": "2026-12-08T20:15:24+00:00"
+    },
+    {
+      "key": "ai_act",
+      "instrument": "AI Act",
+      "title": "Regulation (EU) 2024/1689 (Artificial Intelligence Act)",
+      "celex": "32024R1689",
+      "consolidated_celex": "02024R1689-20260727",
+      "version_date": "2026-07-27",
+      "includes": [
+        "Regulation (EU) 2026/1744 (Digital Omnibus on AI), OJ L, 24.7.2026"
+      ],
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02024R1689-20260727",
+      "file": "ai_act.html",
+      "bytes": 853881,
+      "sha256": "31ce073ad091db663376aa8e3f5aca6a5f33409a962777e525bb8ed776b37412",
+      "retrieved_at": "2026-12-08T20:15:24+00:00"
+    }
+  ]
+}
