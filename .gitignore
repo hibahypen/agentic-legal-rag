@@ -1,0 +1,12 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Downloaded corpus (reproducible with legal_rag.corpus.download; manifest.json is committed)
+data/raw/*.html
+# Local Qdrant storage
+data/qdrant/
