@@ -1,12 +1,12 @@
 # Retrieval on the dev questions
 
-24 questions, 6 passages retrieved. These questions are used to choose settings, so the figures are not a final evaluation.
+25 questions, 6 passages retrieved. These questions guide development, so the figures are not a final evaluation.
 
 | Mode | Recall@6 | MRR | Questions with everything found |
 |---|---|---|---|
-| dense | 0.75 | 0.62 | 17/24 |
-| sparse | 0.48 | 0.43 | 10/24 |
-| hybrid | 0.75 | 0.65 | 17/24 |
+| dense | 0.72 | 0.61 | 17/25 |
+| sparse | 0.54 | 0.46 | 12/25 |
+| hybrid | 0.72 | 0.61 | 17/25 |
 
 | Question | dense | sparse | hybrid |
 |---|---|---|---|
@@ -22,7 +22,7 @@
 | Can a decision with legal effects on me be taken only by an algorithm? | 1.0 | 1.0 | 1.0 |
 | How can data be sent to a third country that has no adequacy decision? | 0.0 | 0.0 | 0.0 |
 | Is an AI tool that filters job applications considered high-risk? | 0.5 | 0.5 | 0.5 |
-| Which AI practices are banned in the EU? | 1.0 | 0.0 | 1.0 |
+| Which AI practices are banned in the EU? | 1.0 | 1.0 | 1.0 |
 | Above how many floating point operations is a general-purpose AI model presumed to have high impact capabilities? | 1.0 | 1.0 | 1.0 |
 | Does a chatbot have to tell people that they are talking to an AI? | 1.0 | 0.0 | 1.0 |
 | From what date do the rules on high-risk AI systems apply? | 0.0 | 0.0 | 0.0 |
@@ -34,3 +34,4 @@
 | What information must providers of high-risk systems enter in the EU database? | 0.0 | 0.0 | 0.0 |
 | Can sensitive personal data be processed to detect bias in an AI system? | 0.5 | 0.5 | 0.5 |
 | Do deepfakes have to be labelled? | 1.0 | 0.0 | 1.0 |
+| Is emotion recognition at work allowed? | 0.0 | 1.0 | 0.0 |

@@ -1,0 +1,16 @@
+{"id": "c01", "question": "Can an employer process health data about its workers?", "relevant": ["gdpr:art9:par2"]}
+{"id": "c02", "question": "Who handles complaints from people about the use of their data?", "relevant": ["gdpr:art57:par1"]}
+{"id": "c03", "question": "Can authorities give citizens a score based on their social behaviour?", "relevant": ["ai_act:art5:par1"]}
+{"id": "c04", "question": "What must a contract between a controller and a processor contain?", "relevant": ["gdpr:art28:par3"]}
+{"id": "c05", "question": "What must I be told when a company collects data directly from me?", "relevant": ["gdpr:art13:par1", "gdpr:art13:par2"]}
+{"id": "c06", "question": "Can the police use live facial recognition in public places?", "relevant": ["ai_act:art5:par1", "ai_act:art5:par2"]}
+{"id": "c07", "question": "Are AI systems that grade students high-risk?", "relevant": ["ai_act:anxIII:pt3"]}
+{"id": "c08", "question": "How many years must a provider keep the technical documentation of a high-risk AI system?", "relevant": ["ai_act:art18:par1"]}
+{"id": "c09", "question": "Does the GDPR mention encryption as a security measure?", "relevant": ["gdpr:art32:par1"]}
+{"id": "c10", "question": "What must the record of processing activities contain?", "relevant": ["gdpr:art30:par1"]}
+{"id": "c11", "question": "What is profiling?", "relevant": ["gdpr:art4:pt4"]}
+{"id": "c12", "question": "Can data be transferred abroad if the person explicitly agrees?", "relevant": ["gdpr:art49:par1"]}
+{"id": "c13", "question": "Who has to report a serious incident caused by an AI system?", "relevant": ["ai_act:art73:par1"]}
+{"id": "c14", "question": "What must the instructions for use of a high-risk AI system include?", "relevant": ["ai_act:art13:par3"]}
+{"id": "c15", "question": "Can I claim compensation if a GDPR violation harmed me?", "relevant": ["gdpr:art82:par1"]}
+{"id": "c16", "question": "What does the quality management system of a provider have to cover?", "relevant": ["ai_act:art17:par1"]}

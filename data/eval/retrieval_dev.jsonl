@@ -22,3 +22,4 @@
 {"id": "r22", "question": "What information must providers of high-risk systems enter in the EU database?", "relevant": ["ai_act:anxVIII:secA", "ai_act:art49:par1"]}
 {"id": "r23", "question": "Can sensitive personal data be processed to detect bias in an AI system?", "relevant": ["ai_act:art4a:par1", "gdpr:art9:par1"]}
 {"id": "r24", "question": "Do deepfakes have to be labelled?", "relevant": ["ai_act:art50:par4"]}
+{"id": "r25", "question": "Is emotion recognition at work allowed?", "relevant": ["ai_act:art5:par1"]}

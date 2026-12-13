@@ -15,8 +15,10 @@ from legal_rag.config import load_settings
 from legal_rag.retrieval.factory import open_retriever
 from legal_rag.retrieval.retriever import LegalRetriever
 
-QUESTIONS_PATH = Path("data/eval/retrieval_dev.jsonl")
-REPORT_PATH = Path("results/retrieval_dev.md")
+QUESTIONS_DIR = Path("data/eval")
+RESULTS_DIR = Path("results")
+# "dev" questions are used to find and fix problems, "check" questions to confirm a change.
+QUESTION_SETS = ("dev", "check")
 
 
 @dataclass(frozen=True)
@@ -26,7 +28,7 @@ class Question:
     relevant: tuple[str, ...]
 
 
-def read_questions(path: Path = QUESTIONS_PATH) -> list[Question]:
+def read_questions(path: Path) -> list[Question]:
     rows = [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
     return [Question(row["id"], row["question"], tuple(row["relevant"])) for row in rows]
 
@@ -56,14 +58,17 @@ def evaluate(
 
 
 def report(
-    questions: Sequence[Question], scores: dict[str, dict[str, tuple[float, float]]], k: int
+    name: str,
+    questions: Sequence[Question],
+    scores: dict[str, dict[str, tuple[float, float]]],
+    k: int,
 ) -> str:
     """Markdown summary, then the recall of each question."""
     lines = [
-        "# Retrieval on the dev questions",
+        f"# Retrieval on the {name} questions",
         "",
-        f"{len(questions)} questions, {k} passages retrieved. These questions are used to choose "
-        "settings, so the figures are not a final evaluation.",
+        f"{len(questions)} questions, {k} passages retrieved. These questions guide "
+        "development, so the figures are not a final evaluation.",
         "",
         f"| Mode | Recall@{k} | MRR | Questions with everything found |",
         "|---|---|---|---|",
@@ -86,16 +91,24 @@ def report(
 def main() -> int:
     try:
         settings = load_settings()
-        questions = read_questions()
+        sets = {
+            name: read_questions(QUESTIONS_DIR / f"retrieval_{name}.jsonl")
+            for name in QUESTION_SETS
+        }
+        reports = {}
         with open_retriever(settings) as retriever:
-            scores = {mode.value: evaluate(retriever, questions, mode) for mode in RetrievalMode}
+            for name, questions in sets.items():
+                scores = {
+                    mode.value: evaluate(retriever, questions, mode) for mode in RetrievalMode
+                }
+                reports[name] = report(name, questions, scores, settings.retriever_k)
     except (OSError, RuntimeError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    text = report(questions, scores, settings.retriever_k)
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(text, "utf-8")
-    print(text)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    for name, text in reports.items():
+        (RESULTS_DIR / f"retrieval_{name}.md").write_text(text, "utf-8")
+        print(text)
     return 0
 
 
