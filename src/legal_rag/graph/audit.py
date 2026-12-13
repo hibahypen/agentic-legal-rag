@@ -16,6 +16,8 @@ from legal_rag.llm import JsonModel, ask
 from legal_rag.retrieval.retriever import Passage
 
 Verdict = Literal["supported", "partially_supported", "not_supported"]
+# A claim rewritten by a reviewer has no automatic verdict.
+ClaimVerdict = Verdict | Literal["not_checked"]
 
 _NUMBER = re.compile(r"\d+(?:[ ,\u00a0]\d{3})*(?:\.\d+)?(?:\s+(?:million|billion))?")
 _SCALES = {"million": 1_000_000, "billion": 1_000_000_000}
@@ -40,9 +42,10 @@ class AuditedClaim:
 
     text: str
     passage: Passage | None
-    verdict: Verdict
+    verdict: ClaimVerdict
     reason: str
     quote: str = ""
+    review: Literal["", "approved", "edited"] = ""  # what a human reviewer did with it
 
 
 def audit_prompt(claim: str, passage: str) -> str:

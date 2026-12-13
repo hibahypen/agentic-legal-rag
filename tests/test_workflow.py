@@ -1,102 +1,27 @@
-import json
-
 import pytest
+from fakes import (
+    HEADINGS,
+    NO_CLAIM,
+    REWRITE,
+    FakeModel,
+    FakeRetriever,
+    articles,
+    checked,
+    drafted,
+    passage,
+)
 
 from legal_rag.config import Settings
-from legal_rag.corpus.parse import Chunk
 from legal_rag.graph.answer import NOTICE, format_answer
 from legal_rag.graph.headings import matching_headings
 from legal_rag.graph.prompts import Rewrite, grade_prompt, rewrite_prompt
 from legal_rag.graph.trace import describe
 from legal_rag.graph.workflow import NOT_FOUND, build_graph, interleave
 from legal_rag.llm import ask
-from legal_rag.retrieval.retriever import Heading, Passage
-
-
-def passage(article: str, instrument: str = "GDPR") -> Passage:
-    chunk = Chunk(
-        chunk_id=f"{instrument}:{article}",
-        instrument=instrument,
-        celex="",
-        version_date="2016-05-04",
-        chapter=None,
-        chapter_title=None,
-        section=None,
-        section_title=None,
-        article=article,
-        annex=None,
-        title=f"Title {article}",
-        paragraph=None,
-        point=None,
-        text=f"Text {article}",
-    )
-    return Passage(chunk, 1.0, f"Excerpt {article}")
-
-
-HEADINGS = [
-    Heading("GDPR", "4", None, "Definitions"),
-    Heading("GDPR", "17", None, "Right to erasure"),
-    Heading("AI Act", "3", None, "Definitions"),
-    Heading("AI Act", None, "III", "High-risk AI systems"),
-]
-
-
-class FakeRetriever:
-    """Results per query; records every search."""
-
-    def __init__(self, results, similarity=0.9):
-        self.results, self.score, self.calls = results, similarity, []
-
-    def headings(self):
-        return HEADINGS
-
-    def search(self, query, k=None, instrument=None, article=None, annex=None):
-        self.calls.append((query, instrument, article, annex))
-        found = self.results.get(query, [])
-        return [
-            p
-            for p in found
-            if instrument in (None, p.chunk.instrument) and article in (None, p.chunk.article)
-        ]
-
-    def similarity(self, query):
-        return self.score
-
-
-class FakeModel:
-    """Returns the given outputs in order; records the prompts."""
-
-    def __init__(self, *outputs):
-        self.outputs, self.prompts = list(outputs), []
-
-    def generate(self, prompt, schema):
-        self.prompts.append(prompt)
-        output = self.outputs.pop(0)
-        return output if isinstance(output, str) else json.dumps(output)
 
 
 def run(retriever, model, question="q", **settings):
     return build_graph(retriever, model, Settings(**settings)).invoke({"question": question})
-
-
-def articles(passages):
-    return [p.chunk.article for p in passages]
-
-
-def drafted(*sources):
-    return {
-        "claims": [
-            {"text": "Claim " + "x" * n + ".", "source": s} for n, s in enumerate(sources, 1)
-        ]
-    }
-
-
-def checked(article, verdict="supported"):
-    return {"quote": f"Text {article}", "verdict": verdict}
-
-
-REWRITE = {"titles": [], "provision": "invented sentence"}
-NO_CLAIM = {"claims": []}
 
 
 def test_search_uses_the_question_and_its_rewritten_form():
@@ -287,7 +212,7 @@ def test_trace_describes_each_step():
     ]
     assert steps == [
         ("route", "search in all texts"),
-        ("rewrite", "search with ['invented sentence'], in articles []"),
+        ("rewrite", "question reworded, likely articles: none"),
         ("retrieve", "GDPR, Article 1"),
         ("grade", "evidence: GDPR, Article 1"),
         ("draft", "claims: 1"),

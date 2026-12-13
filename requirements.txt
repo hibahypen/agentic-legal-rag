@@ -10,6 +10,10 @@ fastembed==0.9.1
 # Agent graph
 langgraph==1.2.25
 
+# API
+fastapi==0.168.0
+uvicorn==0.56.0
+
 # Dev
 pytest==9.2.0
 ruff==0.17.6

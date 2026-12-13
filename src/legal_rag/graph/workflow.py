@@ -1,9 +1,9 @@
 """Graph that answers a question: gather evidence, draft claims, audit each of them.
 
-route -> rewrite -> retrieve -> grade -> draft -> audit -> answered / needs review
-  |                               |        |
-  v                               v        v
-out of scope                      not found
+route -> rewrite -> retrieve -> grade -> draft -> audit -> answered
+  |                               |        |        |
+  v                               v        v        v
+out of scope                      not found      review -> answered / rejected
 
 The question is always rewritten before the search. Rewriting only after a failed search was tried
 first: the grader too often accepts a neighbouring passage, so the failure went unnoticed.
@@ -13,19 +13,22 @@ from collections.abc import Iterable
 from dataclasses import replace
 from typing import Literal, TypedDict
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import interrupt
 
 from legal_rag.config import Settings
 from legal_rag.graph.audit import AuditedClaim, audit_claim, cited_passage
 from legal_rag.graph.draft import DraftClaim, draft_claims
 from legal_rag.graph.headings import matching_headings
 from legal_rag.graph.prompts import Grade, Rewrite, grade_prompt, rewrite_prompt
+from legal_rag.graph.review import REJECTED, Review, apply_review
 from legal_rag.graph.router import Route, route_question
 from legal_rag.llm import JsonModel, ask
 from legal_rag.retrieval.retriever import Heading, LegalRetriever, Passage
 
-Outcome = Literal["answered", "needs_review", "not_found", "out_of_scope"]
+Outcome = Literal["answered", "needs_review", "not_found", "out_of_scope", "rejected"]
 PASSAGES_PER_HEADING = 3
 NOT_FOUND = "This cannot be determined from the documents."
 
@@ -43,6 +46,7 @@ class AnswerState(TypedDict, total=False):
     llm_calls: int
     outcome: Outcome
     message: str
+    comment: str  # left by the reviewer
 
 
 def interleave(rankings: Iterable[list[Passage]], limit: int) -> list[Passage]:
@@ -60,9 +64,16 @@ def interleave(rankings: Iterable[list[Passage]], limit: int) -> list[Passage]:
 
 
 def build_graph(
-    retriever: LegalRetriever, model: JsonModel, settings: Settings
+    retriever: LegalRetriever,
+    model: JsonModel,
+    settings: Settings,
+    checkpointer: BaseCheckpointSaver | None = None,
 ) -> CompiledStateGraph:
-    """Compile the graph; invoke it with {"question": ...}."""
+    """Compile the graph; invoke it with {"question": ...}.
+
+    With a checkpointer, an answer that needs a review pauses the graph until it is resumed with
+    `Command(resume=<Review as a dict>)`. Without one the graph ends with `needs_review`.
+    """
     contents = retriever.headings()
 
     def route(state: AnswerState) -> AnswerState:
@@ -154,6 +165,15 @@ def build_graph(
             return update | {"outcome": "not_found", "message": NOT_FOUND}
         return update | {"outcome": "answered" if verdicts == {"supported"} else "needs_review"}
 
+    def review(state: AnswerState) -> AnswerState:
+        # The node runs again from its start when the graph is resumed.
+        decision = Review.model_validate(interrupt("The answer needs a human review."))
+        claims = apply_review(state["claims"], decision)
+        update: AnswerState = {"claims": claims, "comment": decision.comment}
+        if not claims:
+            return update | {"outcome": "rejected", "message": REJECTED}
+        return update | {"outcome": "answered"}
+
     def after_route(state: AnswerState) -> Literal["rewrite", "__end__"]:
         return END if state["route"].refusal else "rewrite"
 
@@ -163,8 +183,11 @@ def build_graph(
     def after_draft(state: AnswerState) -> Literal["audit", "__end__"]:
         return "audit" if state["draft"] else END
 
+    def after_audit(state: AnswerState) -> Literal["review", "__end__"]:
+        return "review" if checkpointer and state["outcome"] == "needs_review" else END
+
     graph = StateGraph(AnswerState)
-    for node in (route, rewrite, retrieve, grade, draft, audit):
+    for node in (route, rewrite, retrieve, grade, draft, audit, review):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "route")
     graph.add_conditional_edges("route", after_route)
@@ -172,5 +195,6 @@ def build_graph(
     graph.add_edge("retrieve", "grade")
     graph.add_conditional_edges("grade", after_grade)
     graph.add_conditional_edges("draft", after_draft)
-    graph.add_edge("audit", END)
-    return graph.compile()
+    graph.add_conditional_edges("audit", after_audit)
+    graph.add_edge("review", END)
+    return graph.compile(checkpointer=checkpointer)

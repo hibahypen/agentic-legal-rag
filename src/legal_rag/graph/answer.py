@@ -8,6 +8,7 @@ LABELS = {
     "supported": "supported",
     "partially_supported": "partially supported",
     "not_supported": "not supported",
+    "not_checked": "not checked",
 }
 
 
@@ -16,7 +17,10 @@ def limits(claims: list[AuditedClaim]) -> list[str]:
     cited = {claim.passage.chunk for claim in claims if claim.passage}
     versions = sorted({f"{chunk.instrument} as of {chunk.version_date}" for chunk in cited})
     notes = [f"Based on the consolidated text: {', '.join(versions)}."] if versions else []
-    if any(claim.verdict != "supported" for claim in claims):
+    verdicts = {claim.verdict for claim in claims}
+    if "not_checked" in verdicts:
+        notes.append("Some statements were written by a reviewer and not checked automatically.")
+    if verdicts & {"partially_supported", "not_supported"}:
         notes.append("Some statements are not fully supported by the cited text: check them.")
     notes.append(
         "The check compares each statement with the cited text only. Other provisions, recitals, "
@@ -28,13 +32,19 @@ def limits(claims: list[AuditedClaim]) -> list[str]:
 def format_answer(state: AnswerState) -> str:
     """Markdown version of the answer, or of the refusal."""
     claims = state["claims"]
-    if state["outcome"] in ("not_found", "out_of_scope"):
+    if state["outcome"] not in ("answered", "needs_review"):
         return f"{state['message']}\n\n{NOTICE}"
 
     def line(claim: AuditedClaim) -> str:
         source = claim.passage.chunk.citation if claim.passage else "no valid source"
-        detail = "" if claim.verdict == "supported" else f": {claim.reason}"
-        return f"{claim.text} ({source}) [{LABELS[claim.verdict]}{detail}]"
+        if claim.review == "edited":
+            return f"{claim.text} ({source}) [{claim.reason}]"
+        notes = [LABELS[claim.verdict]]
+        if claim.verdict != "supported":
+            notes[0] += f": {claim.reason}"
+        if claim.review:
+            notes.append("Approved by a reviewer.")
+        return f"{claim.text} ({source}) [{' | '.join(notes)}]"
 
     parts = ["## Conclusion", line(claims[0])]
     if claims[1:]:

@@ -26,6 +26,9 @@ class Settings:
     # Below this similarity with the closest passage, a question is off topic. Measured with
     # nomic-embed-text: at least 0.65 on 41 relevant questions, at most 0.61 on unrelated ones.
     min_similarity: float = 0.62
+    # Local use only: the API has no authentication.
+    api_host: str = "127.0.0.1"
+    api_port: int = 8000
 
     def __post_init__(self) -> None:
         if not 0 < self.retriever_k <= self.retriever_candidates:

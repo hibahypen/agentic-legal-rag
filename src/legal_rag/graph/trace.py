@@ -30,8 +30,11 @@ def describe(node: str, update: dict) -> str:
     if node == "audit":
         verdicts = [claim.verdict for claim in update["claims"]]
         return f"{update['outcome']} ({', '.join(verdicts)})"
-    titles = [heading.title for heading in update["headings"]]
-    return f"search with {update['queries'][1:]}, in articles {titles}"
+    if node == "review":
+        return update["outcome"]
+    # The rewritten sentence may state a false rule, so it is not shown.
+    titles = "; ".join(dict.fromkeys(heading.title for heading in update["headings"]))
+    return f"question reworded, likely articles: {titles or 'none'}"
 
 
 def main(argv: list[str] | None = None) -> int:
