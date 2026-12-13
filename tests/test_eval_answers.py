@@ -65,6 +65,7 @@ def test_grade_of_a_question_without_answer(answer, expected):
 def test_citations_of_a_free_answer():
     passages = ["GDPR, Article 8", "GDPR, Article 83(5)", "AI Act, Article 5(1)"]
     assert cited_in("See GDPR, Article 83(5) and [3].", passages) == passages[1:]
+    assert cited_in("Under the GDPR (Article 83(5)), see Article 80.", passages) == passages[1:2]
 
 
 def test_every_expected_group_must_be_cited():

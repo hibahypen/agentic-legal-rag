@@ -113,12 +113,15 @@ def read_test_questions(path: Path = QUESTIONS) -> list[TestQuestion]:
 
 
 def cited_in(text: str, passages: Sequence[str]) -> list[str]:
-    """Passages that a free answer names, by number ([2]) or by citation."""
+    """Passages that a free answer names, by number ([2]) or by article.
+
+    The instrument is ignored: answers write "Article 36(1)" or "GDPR Article 36(1)".
+    """
     numbers = {int(number) for number in re.findall(r"\[(\d+)\]", text)}
     return [
         citation
         for number, citation in enumerate(passages, 1)
-        if number in numbers or re.search(re.escape(citation) + r"(?!\d)", text)
+        if number in numbers or re.search(re.escape(citation.split(", ", 1)[1]) + r"(?!\d)", text)
     ]
 
 
@@ -229,11 +232,18 @@ def read_records(path: Path = ANSWERS) -> list[dict]:
 def report(questions: Sequence[TestQuestion], records: Sequence[dict]) -> str:
     """Markdown report. A question counts once per run."""
     by_id = {question.id: question for question in questions}
+    # Read again from the text, so that a fix of `cited_in` needs no new answers.
+    records = [
+        r | {"cited": cited_in(r["text"], r["read"])} if r["system"] == "simple" else r
+        for r in records
+    ]
     graded = [(by_id[r["id"]], r, grade(by_id[r["id"]], r)) for r in records]
     runs = len({record["run"] for record in records})
     parts = [
         "# Evaluation",
         f"{len(questions)} questions, {runs} runs each, same model, index and number of passages.",
+        "The grades look for expected words. They can be wrong both ways: see "
+        "[the reading of every answer](evaluation_reading.md).",
         "## Grades",
         _grade_table(graded),
         "Complete: all expected facts. Partial: some of them. Refused: no answer although the "
