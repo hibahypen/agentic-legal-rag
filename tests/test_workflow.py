@@ -167,12 +167,12 @@ def test_every_claim_is_audited_against_its_own_source():
 
 def test_at_most_six_llm_calls():
     retriever = FakeRetriever({"q": [passage("1")]})
-    model = FakeModel(REWRITE, {"answering": [1]}, drafted(1, 1, 1, 1, 1), *[checked(1)] * 3)
+    model = FakeModel(REWRITE, {"answering": [1]}, drafted(1, 1, 1), *[checked(1)] * 3)
     state = run(retriever, model)
     assert (len(state["claims"]), state["llm_calls"]) == (3, 6)
 
 
-@pytest.mark.parametrize("draft", [NO_CLAIM, "oops", {"claims": [{"text": " ", "source": 1}]}])
+@pytest.mark.parametrize("draft", [NO_CLAIM, "oops", {"answer": {"text": "x"}}])
 def test_no_usable_claim_is_not_found(draft):
     retriever = FakeRetriever({"q": [passage("1")]})
     state = run(retriever, FakeModel(REWRITE, {"answering": [1]}, draft))

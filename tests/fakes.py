@@ -76,11 +76,11 @@ def articles(passages):
 
 
 def drafted(*sources):
-    return {
-        "claims": [
-            {"text": "Claim " + "x" * n + ".", "source": s} for n, s in enumerate(sources, 1)
-        ]
-    }
+    """A draft with one claim per source, 3 at most; the other fields are empty."""
+    fields = {name: {"text": "", "source": 1} for name in ("answer", "conditions", "exceptions")}
+    for number, (name, source) in enumerate(zip(fields, sources, strict=False), 1):
+        fields[name] = {"text": "Claim " + "x" * number + ".", "source": source}
+    return fields
 
 
 def checked(article, verdict="supported"):
@@ -88,4 +88,4 @@ def checked(article, verdict="supported"):
 
 
 REWRITE = {"titles": [], "provision": "invented sentence"}
-NO_CLAIM = {"claims": []}
+NO_CLAIM = drafted()
