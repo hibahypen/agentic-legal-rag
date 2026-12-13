@@ -1,0 +1,24 @@
+{"id": "r01", "question": "How long does a controller have to report a personal data breach to the authority?", "relevant": ["gdpr:art33:par1"]}
+{"id": "r02", "question": "When must the people affected by a data leak be told about it?", "relevant": ["gdpr:art34:par1"]}
+{"id": "r03", "question": "From what age can a child agree to the use of their data by an online service?", "relevant": ["gdpr:art8:par1"]}
+{"id": "r04", "question": "What is the maximum fine for violating the basic principles of processing?", "relevant": ["gdpr:art83:par5"]}
+{"id": "r05", "question": "Can I ask a company to delete my data?", "relevant": ["gdpr:art17:par1"]}
+{"id": "r06", "question": "What does consent mean under the GDPR?", "relevant": ["gdpr:art4:pt11"]}
+{"id": "r07", "question": "Can I get a copy of my data in a machine-readable format and take it to another provider?", "relevant": ["gdpr:art20:par1"]}
+{"id": "r08", "question": "When is it mandatory to appoint a data protection officer?", "relevant": ["gdpr:art37:par1"]}
+{"id": "r09", "question": "In which cases is a data protection impact assessment required?", "relevant": ["gdpr:art35:par1", "gdpr:art35:par3"]}
+{"id": "r10", "question": "Can a decision with legal effects on me be taken only by an algorithm?", "relevant": ["gdpr:art22:par1"]}
+{"id": "r11", "question": "How can data be sent to a third country that has no adequacy decision?", "relevant": ["gdpr:art46:par1"]}
+{"id": "r12", "question": "Is an AI tool that filters job applications considered high-risk?", "relevant": ["ai_act:anxIII:pt4", "ai_act:art6:par2"]}
+{"id": "r13", "question": "Which AI practices are banned in the EU?", "relevant": ["ai_act:art5:par1"]}
+{"id": "r14", "question": "Above how many floating point operations is a general-purpose AI model presumed to have high impact capabilities?", "relevant": ["ai_act:art51:par2"]}
+{"id": "r15", "question": "Does a chatbot have to tell people that they are talking to an AI?", "relevant": ["ai_act:art50:par1"]}
+{"id": "r16", "question": "From what date do the rules on high-risk AI systems apply?", "relevant": ["ai_act:art113"]}
+{"id": "r17", "question": "What penalty applies to a company that uses a prohibited AI practice?", "relevant": ["ai_act:art99:par3"]}
+{"id": "r18", "question": "Who is a deployer under the AI Act?", "relevant": ["ai_act:art3:pt4"]}
+{"id": "r19", "question": "Is credit scoring of individuals by AI high-risk?", "relevant": ["ai_act:anxIII:pt5"]}
+{"id": "r20", "question": "Must a person be able to supervise a high-risk AI system while it is in use?", "relevant": ["ai_act:art14:par1"]}
+{"id": "r21", "question": "Do companies have to train their staff to understand AI?", "relevant": ["ai_act:art4:par1"]}
+{"id": "r22", "question": "What information must providers of high-risk systems enter in the EU database?", "relevant": ["ai_act:anxVIII:secA", "ai_act:art49:par1"]}
+{"id": "r23", "question": "Can sensitive personal data be processed to detect bias in an AI system?", "relevant": ["ai_act:art4a:par1", "gdpr:art9:par1"]}
+{"id": "r24", "question": "Do deepfakes have to be labelled?", "relevant": ["ai_act:art50:par4"]}
