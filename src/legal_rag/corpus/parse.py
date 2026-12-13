@@ -221,7 +221,8 @@ def _parse_articles(soup: BeautifulSoup, source: Source) -> list[Chunk]:
                     section_title=section_title,
                     article=number,
                     annex=None,
-                    title=_clean(title_tag.get_text()) if title_tag else "",
+                    # The source has a stray quote: "Subject matter'" (AI Act, Article 1).
+                    title=_clean(title_tag.get_text()).rstrip("'") if title_tag else "",
                     paragraph=paragraph,
                     point=point,
                     text=text,

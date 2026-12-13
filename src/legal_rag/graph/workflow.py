@@ -19,12 +19,14 @@ from langgraph.graph.state import CompiledStateGraph
 from legal_rag.config import Settings
 from legal_rag.graph.audit import AuditedClaim, audit_claim, cited_passage
 from legal_rag.graph.draft import DraftClaim, draft_claims
+from legal_rag.graph.headings import matching_headings
 from legal_rag.graph.prompts import Grade, Rewrite, grade_prompt, rewrite_prompt
 from legal_rag.graph.router import Route, route_question
 from legal_rag.llm import JsonModel, ask
-from legal_rag.retrieval.retriever import LegalRetriever, Passage
+from legal_rag.retrieval.retriever import Heading, LegalRetriever, Passage
 
 Outcome = Literal["answered", "needs_review", "not_found", "out_of_scope"]
+PASSAGES_PER_HEADING = 3
 NOT_FOUND = "This cannot be determined from the documents."
 
 
@@ -33,6 +35,7 @@ class AnswerState(TypedDict, total=False):
     route: Route
     # The question, then its rewritten form. The latter may state a false rule: it is only a query.
     queries: list[str]
+    headings: list[Heading]  # articles whose title seems relevant
     passages: list[Passage]
     evidence: list[Passage]
     draft: list[DraftClaim]
@@ -60,6 +63,7 @@ def build_graph(
     retriever: LegalRetriever, model: JsonModel, settings: Settings
 ) -> CompiledStateGraph:
     """Compile the graph; invoke it with {"question": ...}."""
+    contents = retriever.headings()
 
     def route(state: AnswerState) -> AnswerState:
         question = state["question"]
@@ -76,9 +80,14 @@ def build_graph(
 
     def rewrite(state: AnswerState) -> AnswerState:
         question = state["question"]
-        answer = ask(model, rewrite_prompt(question), Rewrite)
+        answer = ask(model, rewrite_prompt(question, contents), Rewrite)
         rewritten = [answer.provision] if answer and answer.provision.strip() else []
-        return {"queries": [question, *rewritten], "llm_calls": state["llm_calls"] + 1}
+        titles = answer.titles if answer else []
+        return {
+            "queries": [question, *rewritten],
+            "headings": matching_headings(titles, contents, state["route"].instruments),
+            "llm_calls": state["llm_calls"] + 1,
+        }
 
     def retrieve(state: AnswerState) -> AnswerState:
         decision, rankings = state["route"], []
@@ -95,6 +104,16 @@ def build_graph(
                 )
             for query in state["queries"]:
                 rankings.append(retriever.search(query, instrument=instrument))
+        for heading in state["headings"]:
+            rankings.append(
+                retriever.search(
+                    state["question"],
+                    k=PASSAGES_PER_HEADING,
+                    instrument=heading.instrument,
+                    article=heading.article,
+                    annex=heading.annex,
+                )
+            )
         return {"passages": interleave(rankings, settings.retriever_k)}
 
     def grade(state: AnswerState) -> AnswerState:
@@ -128,12 +147,12 @@ def build_graph(
             result, used = audit_claim(model, claim, passage)
             audited.append(result)
             calls += used
-        sure = all(claim.verdict == "supported" for claim in audited)
-        return {
-            "claims": audited,
-            "llm_calls": calls,
-            "outcome": "answered" if sure else "needs_review",
-        }
+        update: AnswerState = {"claims": audited, "llm_calls": calls}
+        verdicts = {claim.verdict for claim in audited}
+        if verdicts == {"not_supported"}:
+            # Nothing is left to show: the claims are kept for the trace, not for the answer.
+            return update | {"outcome": "not_found", "message": NOT_FOUND}
+        return update | {"outcome": "answered" if verdicts == {"supported"} else "needs_review"}
 
     def after_route(state: AnswerState) -> Literal["rewrite", "__end__"]:
         return END if state["route"].refusal else "rewrite"

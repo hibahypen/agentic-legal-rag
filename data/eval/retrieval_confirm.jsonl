@@ -1,0 +1,16 @@
+{"id": "f01", "question": "A company has wrong information about me, can I make them fix it?", "relevant": ["gdpr:art16"]}
+{"id": "f02", "question": "How do I stop a company from using my data for advertising?", "relevant": ["gdpr:art21:par2", "gdpr:art21:par3"]}
+{"id": "f03", "question": "Can a data protection officer be fired for doing their job?", "relevant": ["gdpr:art38:par3"]}
+{"id": "f04", "question": "Does a company based outside Europe need someone to represent it in the EU for data protection?", "relevant": ["gdpr:art27:par1"]}
+{"id": "f05", "question": "Do privacy protections have to be built into a product from the start?", "relevant": ["gdpr:art25:par1"]}
+{"id": "f06", "question": "How quickly must a company reply when I ask to see my data?", "relevant": ["gdpr:art12:par3"]}
+{"id": "f07", "question": "Can I change my mind after accepting the use of my data?", "relevant": ["gdpr:art7:par3"]}
+{"id": "f08", "question": "Is it free to ask a company for my data?", "relevant": ["gdpr:art12:par5", "gdpr:art15:par3"]}
+{"id": "f09", "question": "Does my boss have to tell me before using a high-risk AI system at work?", "relevant": ["ai_act:art26:par7"]}
+{"id": "f10", "question": "Can I ask why an AI system led to a decision against me?", "relevant": ["ai_act:art86:par1"]}
+{"id": "f11", "question": "Where can I complain if I think a company breaks the AI Act?", "relevant": ["ai_act:art85"]}
+{"id": "f12", "question": "What must the maker of a general-purpose AI model document and publish?", "relevant": ["ai_act:art53:par1"]}
+{"id": "f13", "question": "Must each country set up a place to test AI under supervision?", "relevant": ["ai_act:art57:par1"]}
+{"id": "f14", "question": "How long do users of a high-risk system have to keep its logs?", "relevant": ["ai_act:art26:par6"]}
+{"id": "f15", "question": "Does the data used to train a high-risk system have to be free of errors?", "relevant": ["ai_act:art10:par3"]}
+{"id": "f16", "question": "Do small companies pay lower fines under the AI Act?", "relevant": ["ai_act:art99:par6"]}

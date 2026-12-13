@@ -14,7 +14,7 @@ from legal_rag.corpus.parse import Chunk
 from legal_rag.eval.retrieval import Question, evaluate, recall, reciprocal_rank, report
 from legal_rag.retrieval.embeddings import NomicEmbeddings
 from legal_rag.retrieval.index import MAX_INDEXED_CHARS, build_index, open_client
-from legal_rag.retrieval.retriever import IndexMissingError, LegalRetriever
+from legal_rag.retrieval.retriever import Heading, IndexMissingError, LegalRetriever
 from legal_rag.retrieval.units import MAX_UNIT_CHARS, index_units, split_points
 
 VOCABULARY: dict[str, int] = {}
@@ -143,6 +143,14 @@ def test_long_chunk_is_returned_once_and_whole(client):
 
 def test_similarity_is_the_cosine_of_the_closest_passage(retriever):
     assert retriever.similarity("delete") == pytest.approx(1.0)
+
+
+def test_headings_follow_the_order_of_the_documents(retriever):
+    assert retriever.headings() == [
+        Heading("GDPR", "17", None, "Right to erasure"),
+        Heading("GDPR", "33", None, "Breach"),
+        Heading("AI Act", None, "III", "High-risk AI systems"),
+    ]
 
 
 def test_chunks_come_back_unchanged(retriever):

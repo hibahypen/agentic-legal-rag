@@ -28,7 +28,7 @@ def limits(claims: list[AuditedClaim]) -> list[str]:
 def format_answer(state: AnswerState) -> str:
     """Markdown version of the answer, or of the refusal."""
     claims = state["claims"]
-    if not claims:
+    if state["outcome"] in ("not_found", "out_of_scope"):
         return f"{state['message']}\n\n{NOTICE}"
 
     def line(claim: AuditedClaim) -> str:

@@ -30,7 +30,8 @@ def describe(node: str, update: dict) -> str:
     if node == "audit":
         verdicts = [claim.verdict for claim in update["claims"]]
         return f"{update['outcome']} ({', '.join(verdicts)})"
-    return f"search with {update['queries']}"
+    titles = [heading.title for heading in update["headings"]]
+    return f"search with {update['queries'][1:]}, in articles {titles}"
 
 
 def main(argv: list[str] | None = None) -> int:

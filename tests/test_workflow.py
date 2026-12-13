@@ -5,11 +5,12 @@ import pytest
 from legal_rag.config import Settings
 from legal_rag.corpus.parse import Chunk
 from legal_rag.graph.answer import NOTICE, format_answer
-from legal_rag.graph.prompts import Rewrite, grade_prompt
+from legal_rag.graph.headings import matching_headings
+from legal_rag.graph.prompts import Rewrite, grade_prompt, rewrite_prompt
 from legal_rag.graph.trace import describe
 from legal_rag.graph.workflow import NOT_FOUND, build_graph, interleave
 from legal_rag.llm import ask
-from legal_rag.retrieval.retriever import Passage
+from legal_rag.retrieval.retriever import Heading, Passage
 
 
 def passage(article: str, instrument: str = "GDPR") -> Passage:
@@ -32,13 +33,24 @@ def passage(article: str, instrument: str = "GDPR") -> Passage:
     return Passage(chunk, 1.0, f"Excerpt {article}")
 
 
+HEADINGS = [
+    Heading("GDPR", "4", None, "Definitions"),
+    Heading("GDPR", "17", None, "Right to erasure"),
+    Heading("AI Act", "3", None, "Definitions"),
+    Heading("AI Act", None, "III", "High-risk AI systems"),
+]
+
+
 class FakeRetriever:
     """Results per query; records every search."""
 
     def __init__(self, results, similarity=0.9):
         self.results, self.score, self.calls = results, similarity, []
 
-    def search(self, query, instrument=None, article=None, annex=None):
+    def headings(self):
+        return HEADINGS
+
+    def search(self, query, k=None, instrument=None, article=None, annex=None):
         self.calls.append((query, instrument, article, annex))
         found = self.results.get(query, [])
         return [
@@ -83,7 +95,7 @@ def checked(article, verdict="supported"):
     return {"quote": f"Text {article}", "verdict": verdict}
 
 
-REWRITE = {"legal_terms": "terms", "provision": "invented sentence"}
+REWRITE = {"titles": [], "provision": "invented sentence"}
 NO_CLAIM = {"claims": []}
 
 
@@ -115,7 +127,7 @@ def test_no_passage_skips_the_grader():
     assert (state["outcome"], state["llm_calls"]) == ("not_found", 1)
 
 
-@pytest.mark.parametrize("bad", ["oops", {"legal_terms": "terms", "provision": " "}])
+@pytest.mark.parametrize("bad", ["oops", {"titles": ["Unknown"], "provision": " "}])
 def test_unusable_rewrite_falls_back_to_the_question(bad):
     retriever = FakeRetriever({"q": [passage("1")]})
     state = run(retriever, FakeModel(bad, {"answering": [1]}, drafted(1), checked(1)))
@@ -155,6 +167,37 @@ def test_named_article_is_searched_first_without_excluding_others():
     state = run(retriever, FakeModel(REWRITE, {"answering": [2]}, NO_CLAIM), question=question)
     assert (question, "GDPR", "5", None) in retriever.calls
     assert articles(state["passages"]) == ["5", "83"]
+
+
+def test_articles_with_a_chosen_title_are_searched():
+    retriever = FakeRetriever({"q": [passage("1"), passage("2"), passage("17")]})
+    rewrite = {"titles": ["Right to erasure"], "provision": ""}
+    state = run(retriever, FakeModel(rewrite, {"answering": [2]}, NO_CLAIM), retriever_k=2)
+    assert ("q", "GDPR", "17", None) in retriever.calls
+    assert articles(state["passages"]) == ["1", "17"]
+
+
+def test_titles_are_matched_despite_small_copying_mistakes():
+    definitions = [HEADINGS[0], HEADINGS[2]]
+    assert matching_headings(["right to erasure ", "Definition"], HEADINGS) == [
+        HEADINGS[1],
+        *definitions,
+    ]
+    assert matching_headings(["Definitions"], HEADINGS, ["AI Act"]) == [HEADINGS[2]]
+    assert matching_headings(["AI Act 60", ""], HEADINGS) == []
+
+
+def test_rewrite_prompt_lists_titles_by_instrument():
+    prompt = rewrite_prompt("Why?", HEADINGS)
+    assert "GDPR:\nDefinitions\nRight to erasure\n\nAI Act:\nDefinitions\nHigh-risk" in prompt
+
+
+def test_answer_is_refused_when_no_claim_is_supported():
+    retriever = FakeRetriever({"q": [passage("1")]})
+    model = FakeModel(REWRITE, {"answering": [1]}, drafted(1), checked(1, "not_supported"))
+    state = run(retriever, model)
+    assert (state["outcome"], len(state["claims"])) == ("not_found", 1)
+    assert "Claim" not in format_answer(state)
 
 
 def test_interleave_removes_duplicates_and_respects_limit():
@@ -244,7 +287,7 @@ def test_trace_describes_each_step():
     ]
     assert steps == [
         ("route", "search in all texts"),
-        ("rewrite", "search with ['q', 'invented sentence']"),
+        ("rewrite", "search with ['invented sentence'], in articles []"),
         ("retrieve", "GDPR, Article 1"),
         ("grade", "evidence: GDPR, Article 1"),
         ("draft", "claims: 1"),

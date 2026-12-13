@@ -26,6 +26,16 @@ class Passage:
     excerpt: str  # the part of the chunk that matched, with its introduction
 
 
+@dataclass(frozen=True)
+class Heading:
+    """An article or annex and its title."""
+
+    instrument: str
+    article: str | None
+    annex: str | None
+    title: str
+
+
 class LegalRetriever:
     """Search the collection, optionally restricted to an instrument, article or annex."""
 
@@ -42,6 +52,7 @@ class LegalRetriever:
             raise IndexMissingError(
                 f"collection {collection!r} not found: run `python -m legal_rag.retrieval.index`"
             )
+        self._client, self._collection = client, collection
         self.k = k
         self.candidates = candidates
         self._stores = {
@@ -90,6 +101,21 @@ class LegalRetriever:
                     chunk, score, doc.page_content.partition("\n")[2]
                 )
         return list(passages.values())[:k]
+
+    def headings(self) -> list[Heading]:
+        """Titles of all articles and annexes, in the order of the documents."""
+        records, _ = self._client.scroll(
+            self._collection, limit=self._client.count(self._collection).count
+        )
+        units = [record.payload["metadata"] for record in records]
+        if any("position" not in unit for unit in units):
+            raise IndexMissingError(
+                "the index was built by an older version: run `python -m legal_rag.retrieval.index`"
+            )
+        units.sort(key=lambda unit: unit["position"])
+        names = [field.name for field in fields(Heading)]
+        headings = [Heading(**{name: unit[name] for name in names}) for unit in units]
+        return [heading for heading in dict.fromkeys(headings) if heading.title]
 
     def similarity(self, query: str) -> float:
         """Cosine similarity between the query and the closest passage."""

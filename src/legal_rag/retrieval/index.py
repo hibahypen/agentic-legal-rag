@@ -83,7 +83,8 @@ def build_index(
     )
     store.add_texts(
         texts,
-        metadatas=[chunk.to_dict() for chunk, _, _ in units],
+        # The position gives the order of the document back, which the point ids do not.
+        metadatas=[chunk.to_dict() | {"position": n} for n, (chunk, _, _) in enumerate(units)],
         ids=[point_id(chunk.chunk_id, number) for chunk, number, _ in units],
         batch_size=32,
     )
