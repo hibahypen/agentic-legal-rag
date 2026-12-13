@@ -1,6 +1,12 @@
 # Corpus parsing
 beautifulsoup4==4.15.0
 
+# Retrieval (langchain-qdrant 1.2.0 requires qdrant-client < 1.16)
+langchain-qdrant==1.2.0
+qdrant-client==1.15.1
+langchain-ollama==1.2.0
+fastembed==0.9.1
+
 # Dev
 pytest==9.2.0
 ruff==0.17.6

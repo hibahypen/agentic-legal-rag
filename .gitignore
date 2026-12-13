@@ -11,3 +11,5 @@ data/raw/*.html
 # Local Qdrant storage
 data/qdrant/
 data/processed/
+# Downloaded BM25 stop words
+data/models/
