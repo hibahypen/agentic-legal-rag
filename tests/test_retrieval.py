@@ -13,8 +13,9 @@ from legal_rag.config import Settings
 from legal_rag.corpus.parse import Chunk
 from legal_rag.eval.retrieval import Question, evaluate, recall, reciprocal_rank, report
 from legal_rag.retrieval.embeddings import NomicEmbeddings
-from legal_rag.retrieval.index import MAX_INDEXED_CHARS, build_index, indexed_text, open_client
+from legal_rag.retrieval.index import MAX_INDEXED_CHARS, build_index, open_client
 from legal_rag.retrieval.retriever import IndexMissingError, LegalRetriever
+from legal_rag.retrieval.units import MAX_UNIT_CHARS, index_units, split_points
 
 VOCABULARY: dict[str, int] = {}
 
@@ -97,8 +98,46 @@ def ids(passages):
     return [passage.chunk.chunk_id for passage in passages]
 
 
-def test_indexed_text_starts_with_reference_and_title():
-    assert indexed_text(BASE).startswith("GDPR, Article 17(1) - Right to erasure\n1. The data")
+def test_short_chunk_is_one_unit_with_reference_and_title():
+    assert index_units(BASE) == [f"GDPR, Article 17(1) - Right to erasure\n{BASE.text}"]
+
+
+def test_points_are_split_with_introduction_and_nested_list():
+    letters = "abcdefg"
+    text = "\n".join(
+        ["1. Prohibited:", *(f"({x}) use {x};" for x in letters)]
+        + [
+            "(h) use h for:",
+            "(i) victims;",
+            "(ii) threats;",
+            "(i) use i;",
+            "(j) use j.",
+            "Except x.",
+        ]
+    )
+    units = split_points(text)
+    assert units[0] == "1. Prohibited:\n(a) use a;"
+    assert units[7] == "1. Prohibited:\n(h) use h for:\n(i) victims;\n(ii) threats;\n(i) use i;"
+    assert units[8] == "1. Prohibited:\n(j) use j."
+    assert units[9] == "Except x."
+
+
+def test_letter_i_after_h_is_a_point_when_no_nested_list_is_open():
+    assert split_points("1. All:\n(h) one;\n(i) two;\n(j) three.") == [
+        "1. All:\n(h) one;",
+        "1. All:\n(i) two;",
+        "1. All:\n(j) three.",
+    ]
+
+
+def test_long_chunk_is_returned_once_and_whole(client):
+    filler = "x" * MAX_UNIT_CHARS
+    long = replace(BASE, text=f"1. Rights:\n(a) erasure {filler};\n(b) erasure of copies.")
+    assert build_index([long, CHUNKS[1]], client, "units", FakeDense(), FakeSparse()) == 3
+    retriever = LegalRetriever(client, "units", FakeDense(), FakeSparse())
+    passages = retriever.search("erasure copies")
+    assert ids(passages) == ["gdpr:art17:par1", "gdpr:art33:par1"]
+    assert passages[0].chunk == long
 
 
 def test_chunks_come_back_unchanged(retriever):
@@ -136,6 +175,16 @@ def test_sparse_search_favours_rare_words(client):
 
 def test_rebuilding_replaces_the_collection(client, retriever):
     assert build_index(CHUNKS[:1], client, "test", FakeDense(), FakeSparse()) == 1
+
+
+def test_rebuilding_on_disk_leaves_no_old_points(tmp_path):
+    settings = Settings(qdrant_path=tmp_path / "qdrant")
+    for chunks in (CHUNKS, CHUNKS[1:]):
+        client = open_client(settings)
+        try:
+            assert build_index(chunks, client, "test", FakeDense(), FakeSparse()) == len(chunks)
+        finally:
+            client.close()
 
 
 def test_unusable_input_is_rejected(client):
@@ -176,4 +225,4 @@ def test_retrieval_metrics(retriever):
     questions = [Question("q1", "delete", ("gdpr:art17:par1",))]
     scores = {"dense": evaluate(retriever, questions, RetrievalMode.DENSE)}
     assert scores == {"dense": {"q1": (1.0, 1.0)}}
-    assert "| dense | 1.00 | 1.00 | 1/1 |" in report(questions, scores, 2)
+    assert "| dense | 1.00 | 1.00 | 1/1 |" in report("dev", questions, scores, 2)

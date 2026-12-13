@@ -17,6 +17,7 @@ from legal_rag.config import Settings, load_settings
 from legal_rag.corpus.build import CHUNKS_PATH, read_chunks
 from legal_rag.corpus.parse import Chunk
 from legal_rag.retrieval.embeddings import make_dense_embeddings, make_sparse_embeddings
+from legal_rag.retrieval.units import index_units
 
 DENSE = "dense"
 SPARSE = "sparse"
@@ -25,15 +26,9 @@ SPARSE = "sparse"
 MAX_INDEXED_CHARS = 7000
 
 
-def indexed_text(chunk: Chunk) -> str:
-    """Text to embed: the reference and headings give context that the paragraph lacks."""
-    headings = [chunk.citation, chunk.title, chunk.section_title]
-    return " - ".join(heading for heading in headings if heading) + "\n" + chunk.text
-
-
-def point_id(chunk_id: str) -> str:
-    """Qdrant ids must be integers or UUIDs: derive a stable UUID from the chunk id."""
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, chunk_id))
+def point_id(chunk_id: str, unit: int) -> str:
+    """Qdrant ids must be integers or UUIDs: derive a stable UUID from the chunk and unit."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{chunk_id}#{unit}"))
 
 
 def open_client(settings: Settings) -> QdrantClient:
@@ -53,18 +48,22 @@ def build_index(
     dense: Embeddings,
     sparse: SparseEmbeddings,
 ) -> int:
-    """Recreate the collection with every chunk and return the number of points."""
+    """Recreate the collection with the units of every chunk and return how many there are."""
     if not chunks:
         raise ValueError("no chunks to index")
-    texts = [indexed_text(chunk) for chunk in chunks]
-    too_long = [
-        c.chunk_id for c, t in zip(chunks, texts, strict=True) if len(t) > MAX_INDEXED_CHARS
+    units = [
+        (chunk, number, text) for chunk in chunks for number, text in enumerate(index_units(chunk))
     ]
+    texts = [text for _, _, text in units]
+    too_long = [chunk.chunk_id for chunk, _, text in units if len(text) > MAX_INDEXED_CHARS]
     if too_long:
         raise ValueError(f"chunks too long for the embedding model: {too_long}")
 
     size = len(dense.embed_query("dimension check"))
     if client.collection_exists(collection):
+        # On Windows, local Qdrant cannot remove its open storage file and ignores the error: the
+        # old points would come back in the new collection unless they are deleted first.
+        client.delete(collection, models.FilterSelector(filter=models.Filter()))
         client.delete_collection(collection)
     client.create_collection(
         collection,
@@ -84,11 +83,14 @@ def build_index(
     )
     store.add_texts(
         texts,
-        metadatas=[chunk.to_dict() for chunk in chunks],
-        ids=[point_id(chunk.chunk_id) for chunk in chunks],
+        metadatas=[chunk.to_dict() for chunk, _, _ in units],
+        ids=[point_id(chunk.chunk_id, number) for chunk, number, _ in units],
         batch_size=32,
     )
-    return client.count(collection).count
+    count = client.count(collection).count
+    if count != len(units):
+        raise RuntimeError(f"index has {count} units instead of {len(units)}")
+    return count
 
 
 def main() -> int:
@@ -111,7 +113,7 @@ def main() -> int:
     except (OSError, RuntimeError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    print(f"indexed {count} chunks in {time.perf_counter() - start:.0f} s")
+    print(f"indexed {len(chunks)} chunks as {count} units in {time.perf_counter() - start:.0f} s")
     return 0
 
 

@@ -80,10 +80,10 @@ class LegalRetriever:
             k=max(k, self.candidates),
             filter=models.Filter(must=conditions) if conditions else None,
         )
-        return [
-            Passage(
-                Chunk(**{key: doc.metadata[key] for key in _CHUNK_FIELDS}),
-                score,
-            )
-            for doc, score in results[:k]
-        ]
+        passages: dict[str, Passage] = {}
+        for doc, score in results:
+            # A long chunk is indexed as several units: keep its best one.
+            if doc.metadata["chunk_id"] not in passages:
+                chunk = Chunk(**{key: doc.metadata[key] for key in _CHUNK_FIELDS})
+                passages[chunk.chunk_id] = Passage(chunk, score)
+        return list(passages.values())[:k]
