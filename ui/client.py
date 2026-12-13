@@ -55,7 +55,7 @@ class Session:
         if answer is None or known["state"] != "error":
             return None
         self.baselines[answer_id] = {"state": "running"}
-        return self._start(self._compare, answer_id, answer["question"])
+        return self._start(self._compare, answer_id, answer["english"])
 
     def review(self, answer_id: str, decision: str, claims: list[dict]) -> None:
         """Send the decision of the reader and replace the answer by the reviewed one."""

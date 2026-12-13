@@ -3,7 +3,7 @@ import json
 import httpx
 from client import UNREACHABLE, Session, read_events
 
-ANSWER = {"id": "a1", "question": "q", "outcome": "needs_review"}
+ANSWER = {"id": "a1", "question": "q", "english": "q in English", "outcome": "needs_review"}
 STEP = {"node": "route", "summary": "GDPR"}
 BASELINE = {"text": "t", "sources": [], "unproven": []}
 
@@ -70,7 +70,7 @@ def test_comparison_is_asked_once():
     session.compare("a1").join()
     assert session.baselines["a1"] == {"state": "done"} | BASELINE
     assert session.compare("a1") is None and session.compare("unknown") is None
-    assert calls == [{"question": "q"}]
+    assert calls == [{"question": "q in English"}]
 
 
 def test_review_replaces_the_answer():

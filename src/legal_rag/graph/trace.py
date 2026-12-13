@@ -19,7 +19,8 @@ from legal_rag.retrieval.factory import open_retriever
 def describe(node: str, update: dict) -> str:
     """One line on what a step decided."""
     if node == "route":
-        return update.get("message") or f"search in {update['route'].instruments or 'all texts'}"
+        found = update.get("message") or f"search in {update['route'].instruments or 'all texts'}"
+        return f"translated: {update['english']} | {found}" if update["llm_calls"] else found
     if node == "retrieve":
         return ", ".join(passage.chunk.citation for passage in update["passages"]) or "nothing"
     if node == "grade":

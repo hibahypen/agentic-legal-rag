@@ -69,10 +69,12 @@ class Answer(BaseModel):
 
     id: str
     question: str
+    english: str  # the question as it was read: translated if it was in French
     outcome: Outcome
     message: str
     claims: list[Claim]
     sources: list[Source]
+    unused: list[str]  # citations judged relevant that no claim uses
     limits: list[str]
     comment: str
     steps: list[Step]

@@ -2,6 +2,7 @@
 
 from legal_rag.graph.audit import AuditedClaim
 from legal_rag.graph.workflow import AnswerState
+from legal_rag.retrieval.retriever import Passage
 
 NOTICE = "This is not legal advice. Only the Official Journal of the European Union is authentic."
 LABELS = {
@@ -10,6 +11,13 @@ LABELS = {
     "not_supported": "not supported",
     "not_checked": "not checked",
 }
+
+
+def unused_evidence(claims: list[AuditedClaim], evidence: list[Passage]) -> list[str]:
+    """Passages judged relevant that no claim cites: the sign of a possibly incomplete answer."""
+    cited = {claim.passage.chunk.citation for claim in claims if claim.passage}
+    found = dict.fromkeys(passage.chunk.citation for passage in evidence)
+    return [citation for citation in found if citation not in cited]
 
 
 def limits(claims: list[AuditedClaim]) -> list[str]:
@@ -23,8 +31,8 @@ def limits(claims: list[AuditedClaim]) -> list[str]:
     if verdicts & {"partially_supported", "not_supported"}:
         notes.append("Some statements are not fully supported by the cited text: check them.")
     notes.append(
-        "The check compares each statement with the cited text only. Other provisions, recitals, "
-        "national law and case law may change the answer."
+        "The check compares each statement with the cited text only: it does not tell whether the "
+        "answer is complete. Other provisions, recitals, national law and case law may change it."
     )
     return notes
 
@@ -56,5 +64,8 @@ def format_answer(state: AnswerState) -> str:
     ]
     if quotes:
         parts += ["## Legal basis", "\n".join(dict.fromkeys(quotes))]
-    parts += ["## Limits", "\n".join(f"- {note}" for note in limits(claims)), NOTICE]
+    notes = limits(claims)
+    if unused := unused_evidence(claims, state["evidence"]):
+        notes.append(f"Also judged relevant, but not used in this answer: {'; '.join(unused)}.")
+    parts += ["## Limits", "\n".join(f"- {note}" for note in notes), NOTICE]
     return "\n\n".join(parts) + "\n"

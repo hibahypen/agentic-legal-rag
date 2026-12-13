@@ -12,7 +12,7 @@ from legal_rag.api.schemas import Answer, Baseline, Claim, Evidence, Source, Ste
 from legal_rag.baseline.naive import answer_naively
 from legal_rag.config import Settings
 from legal_rag.corpus.sources import SOURCES
-from legal_rag.graph.answer import format_answer, limits
+from legal_rag.graph.answer import format_answer, limits, unused_evidence
 from legal_rag.graph.review import Review, apply_review, make_checkpointer
 from legal_rag.graph.trace import describe, summarize
 from legal_rag.graph.workflow import AnswerState, build_graph
@@ -132,6 +132,7 @@ def _to_answer(answer_id: str, state: AnswerState, steps: list[Step]) -> Answer:
     return Answer(
         id=answer_id,
         question=state["question"],
+        english=state["english"],
         outcome=state["outcome"],
         message=state.get("message", ""),
         claims=[
@@ -146,6 +147,7 @@ def _to_answer(answer_id: str, state: AnswerState, steps: list[Step]) -> Answer:
             for claim in shown
         ],
         sources=[_to_source(passage) for passage in state["evidence"]],
+        unused=unused_evidence(shown, state["evidence"]) if shown else [],
         limits=limits(shown) if shown else [],
         comment=state.get("comment", ""),
         steps=steps,

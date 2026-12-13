@@ -22,6 +22,7 @@ from legal_rag.config import Settings
 from legal_rag.graph.audit import AuditedClaim, audit_claim, cited_passage
 from legal_rag.graph.draft import DraftClaim, draft_claims
 from legal_rag.graph.headings import matching_headings
+from legal_rag.graph.language import is_french, translate
 from legal_rag.graph.prompts import Grade, Rewrite, grade_prompt, rewrite_prompt
 from legal_rag.graph.review import REJECTED, Review, apply_review
 from legal_rag.graph.router import Route, route_question
@@ -31,10 +32,16 @@ from legal_rag.retrieval.retriever import Heading, LegalRetriever, Passage
 Outcome = Literal["answered", "needs_review", "not_found", "out_of_scope", "rejected"]
 PASSAGES_PER_HEADING = 3
 NOT_FOUND = "This cannot be determined from the documents."
+OFF_TOPIC = (
+    "The question does not seem to concern the GDPR or AI Act. "
+    "Questions are read in English or French only."
+)
+UNTRANSLATED = "The question could not be translated reliably. Please ask it in English."
 
 
 class AnswerState(TypedDict, total=False):
     question: str
+    english: str  # the question, translated if it was in French: every step reads this one
     route: Route
     # The question, then its rewritten form. The latter may state a false rule: it is only a query.
     queries: list[str]
@@ -63,6 +70,21 @@ def interleave(rankings: Iterable[list[Passage]], limit: int) -> list[Passage]:
     return list(merged.values())
 
 
+def _start(decision: Route, question: str, calls: int) -> AnswerState:
+    return {
+        "english": question,
+        "route": decision,
+        "evidence": [],
+        "claims": [],
+        "llm_calls": calls,
+    }
+
+
+def _refuse(decision: Route, question: str, calls: int) -> AnswerState:
+    refusal = {"outcome": "out_of_scope", "message": decision.refusal}
+    return _start(decision, question, calls) | refusal
+
+
 def build_graph(
     retriever: LegalRetriever,
     model: JsonModel,
@@ -77,20 +99,24 @@ def build_graph(
     contents = retriever.headings()
 
     def route(state: AnswerState) -> AnswerState:
-        question = state["question"]
+        question, calls = state["question"], 0
+        if is_french(question):
+            calls = 1
+            translated = translate(model, question)
+            if translated is None:
+                decision = Route(refusal=UNTRANSLATED)
+                return _refuse(decision, question, calls)
+            question = translated
         decision = route_question(question)
         named = decision.refusal or decision.instruments or decision.references
         if not named and retriever.similarity(question) < settings.min_similarity:
-            decision = replace(
-                decision, refusal="The question does not seem to concern the GDPR or AI Act."
-            )
-        update: AnswerState = {"route": decision, "evidence": [], "claims": [], "llm_calls": 0}
+            decision = replace(decision, refusal=OFF_TOPIC)
         if decision.refusal:
-            update |= {"outcome": "out_of_scope", "message": decision.refusal}
-        return update
+            return _refuse(decision, question, calls)
+        return _start(decision, question, calls)
 
     def rewrite(state: AnswerState) -> AnswerState:
-        question = state["question"]
+        question = state["english"]
         answer = ask(model, rewrite_prompt(question, contents), Rewrite)
         rewritten = [answer.provision] if answer and answer.provision.strip() else []
         titles = answer.titles if answer else []
@@ -107,7 +133,7 @@ def build_graph(
             for ref in decision.references:
                 rankings.append(
                     retriever.search(
-                        state["question"],
+                        state["english"],
                         instrument=instrument,
                         article=ref.article,
                         annex=ref.annex,
@@ -118,7 +144,7 @@ def build_graph(
         for heading in state["headings"]:
             rankings.append(
                 retriever.search(
-                    state["question"],
+                    state["english"],
                     k=PASSAGES_PER_HEADING,
                     instrument=heading.instrument,
                     article=heading.article,
@@ -131,7 +157,7 @@ def build_graph(
         passages, calls = state["passages"], state["llm_calls"]
         numbers: set[int] = set()
         if passages:
-            answer = ask(model, grade_prompt(state["question"], passages), Grade)
+            answer = ask(model, grade_prompt(state["english"], passages), Grade)
             calls += 1
             # An unusable answer counts as "no evidence": refusing is safer than guessing.
             numbers = set(answer.answering) if answer else set()
@@ -141,7 +167,7 @@ def build_graph(
         return {"llm_calls": calls, "outcome": "not_found", "message": NOT_FOUND}
 
     def draft(state: AnswerState) -> AnswerState:
-        claims = draft_claims(model, state["question"], state["evidence"])
+        claims = draft_claims(model, state["english"], state["evidence"])
         update: AnswerState = {"draft": claims, "llm_calls": state["llm_calls"] + 1}
         if not claims:
             update |= {"outcome": "not_found", "message": NOT_FOUND}

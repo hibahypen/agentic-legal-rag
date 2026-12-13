@@ -2,13 +2,22 @@
 // receives three actions: ask, compare and review. Passages, statements and questions are data: they are written with
 // textContent only, never as HTML.
 const NOTICE = "Not legal advice. Only the Official Journal of the European Union is authentic.";
-const STEPS = [["route", "Route"], ["rewrite", "Reword"], ["retrieve", "Search"], ["grade", "Select"], ["draft", "Draft"], ["audit", "Check"]];
+// Node of the graph, name shown, explanation shown on hover.
+const STEPS = [
+  ["route", "Choose the law", "Decides whether to search the GDPR, the AI Act or both. Refuses questions about anything else."],
+  ["rewrite", "Find the legal terms", "Turns everyday words into the titles of the articles: \"delete my data\" becomes \"Right to erasure\"."],
+  ["retrieve", "Search the articles", "Finds the passages closest to the question."],
+  ["grade", "Keep the useful ones", "Reads each passage and keeps those that answer the question."],
+  ["draft", "Write the answer", "Writes one to three statements, each resting on one passage."],
+  ["audit", "Check against the law", "Compares each statement with the words of its article."],
+];
+const ALONE = "Each question is read on its own: write it in full, in English or French.";
 const VERDICT = { supported: "✓ Supported", partially_supported: "! Partly supported", not_supported: "✕ Not supported", not_checked: "Written by you, not checked" };
 const VIEWS = ["Answer", "Compare"];
 const SAMPLES = [
   "Can I ask a company to delete my data?",
   "How long does a controller have to report a personal data breach?",
-  "Do deepfakes have to be labelled?",
+  "Faut-il indiquer qu'une image est un deepfake ?",
   "How much was Google fined under the GDPR in 2019?",
 ];
 // GDPR, Article 13(1): shown on the home page to explain the principle.
@@ -68,7 +77,7 @@ class App {
     this.header = el("header", { class: "top" });
     this.desk = el("div", { class: "desk" });
     // Built once: redrawing it would erase a question being typed.
-    this.dock = el("footer", { class: "dock" }, this.askForm(), el("p", {}, NOTICE));
+    this.dock = el("footer", { class: "dock" }, this.askForm(), el("p", {}, ALONE, " ", NOTICE));
     this.page = { kind: "home" }; // home, live, or answer with its id
     this.resetAnswer();
     new ResizeObserver(() => this.tie()).observe(this.root);
@@ -138,7 +147,7 @@ class App {
       this.root.replaceChildren(this.home());
     } else {
       const old = [this.desk.querySelector(".sheet")?.scrollTop || 0, this.desk.querySelector(".side")?.scrollTop || 0];
-      this.header.replaceChildren(...this.top(item));
+      this.header.replaceChildren(...this.top(item).filter(Boolean));
       this.desk.className = "desk" + (this.view === "Compare" ? "" : " split");
       this.desk.onscroll = () => this.tie();
       this.desk.replaceChildren(...(this.view === "Compare" ? [this.compare(item)] : [this.sheet(item), this.side(item, fresh), thread()]));
@@ -188,6 +197,7 @@ class App {
         el("span", { class: "brand" }, "Agentic Legal RAG"),
         el("h1", {}, "Ask EU law a question. See the words that ", el("em", {}, "prove the answer.")),
         this.askForm(),
+        el("p", { class: "fine" }, ALONE),
         list("Being answered", live),
         list("This session", past),
         live.length || past.length ? null : list("For example", SAMPLES.map((q) => row(q, () => this.ask(q)))),
@@ -210,14 +220,16 @@ class App {
     return [
       el("div", { class: "bar" },
         el("button", { class: "brand", "data-k": "home", onclick: () => { this.page = { kind: "home" }; this.draw(); } }, "← Agentic Legal RAG"),
-        answered ? el("div", { class: "views" }, ...VIEWS.map((name) => el("button", { "data-k": name, "aria-pressed": String(this.view === name), onclick: () => show(name) }, name, name === "Compare" ? el("small", {}, " with a simple RAG") : null))) : null,
+        answered ? el("div", { class: "views" }, ...VIEWS.map((name) => el("button", { "data-k": name, "aria-pressed": String(this.view === name), onclick: () => show(name) }, name, name === "Compare" ? el("small", {}, " with an AI that does not check") : null))) : null,
         answered ? el("button", { class: "ghost", "data-k": "export", onclick: () => this.save(item) }, "Export") : null),
       el("h1", {}, item.question),
-      el("div", { class: "path" }, ...STEPS.map(([node, label], i) => {
+      item.english && item.english !== item.question ? el("p", { class: "read-as" }, `Read in English as: ${item.english}`) : null,
+      el("p", { class: "stage" }, answered || item.error ? "" : `Step ${Math.min(item.steps.length + 1, 6)} of 6: ${STEPS[Math.min(item.steps.length, 5)][1]}`),
+      el("div", { class: "path" }, ...STEPS.map(([node, label, help], i) => {
         const step = item.steps.find((s) => s.node === node);
         const state = step ? "done" : answered || item.error ? "wait" : i === item.steps.length ? "now" : "wait";
         const text = step ? step.summary : state === "now" ? "Working…" : answered ? "Not needed" : "";
-        return el("div", { class: `node ${state}` }, el("b", {}, label), el("span", { title: text }, text));
+        return el("div", { class: `node ${state}`, title: help }, el("b", {}, label), el("span", {}, text));
       })),
     ];
   }
@@ -262,7 +274,7 @@ class App {
       const drafted = item.steps.some((s) => s.node === "audit");
       return el("section", { class: "side" }, this.message("The texts do not settle this", drafted
         ? "An answer was drafted, but the cited article did not prove it. It was withheld instead of being shown to you."
-        : "No passage found answers the question. Another wording may help."));
+        : "No passage found answers the question. " + ALONE));
     }
     const good = item.claims.filter((c) => c.verdict === "supported").length;
     const reviewed = item.claims.some((c) => c.review);
@@ -270,11 +282,23 @@ class App {
     const alone = item.claims.length === 1;
     return el("section", { class: "side" + (fresh ? " fresh" : ""), onscroll: () => this.tie(), "aria-label": "Answer" },
       el("div", { class: "score", role: "status" }, el("div", {}, ...item.claims.map((c) => el("i", { class: c.verdict }))),
-        reviewed ? "Reviewed by you" : `${good} of ${item.claims.length} supported by the text`),
+        reviewed ? "Reviewed by you" : `${good} of ${item.claims.length} statement${item.claims.length > 1 ? "s" : ""} proven by the text`),
+      this.completeness(item),
       this.data.notice ? el("p", { class: "notice", role: "alert" }, this.data.notice) : null,
       ...item.claims.map((c, i) => this.card(item, c, i, pending, alone)),
       pending && !alone ? el("div", { class: "none" }, el("p", {}, el("b", {}, "Your decision. "), "Some statements are not fully proven."), this.decision(item)) : null,
       el("ul", { class: "limits" }, ...item.limits.map((l) => el("li", {}, l))));
+  }
+
+  // Proven statements do not make a complete answer: say it, and show what was left out.
+  completeness(item) {
+    return el("div", { class: "left-out" },
+      el("p", {}, "A proven statement is in the law. The answer may still be incomplete."),
+      item.unused.length ? el("p", {}, "Also judged relevant, but not used in this answer:") : null,
+      item.unused.length ? el("div", { class: "tabs" }, ...item.unused.map((citation) => {
+        const i = item.sources.findIndex((s) => s.citation === citation);
+        return el("button", { "data-k": `unused${i}`, onclick: () => { this.source = i; this.claim = -1; this.draw({ reveal: true }); this.root.querySelector(".sheet").scrollIntoView({ block: "nearest" }); } }, `${citation}: ${item.sources[i].title}`);
+      })) : null);
   }
 
   message(title, text, action) {
@@ -339,14 +363,14 @@ class App {
 
   compare(item) {
     const other = this.data.baselines[item.id] || { state: "running" };
-    const simple = el("section", { class: "pane" }, el("h2", {}, "Simple RAG"), el("p", { class: "meta" }, "One search, one answer, no check."));
-    if (other.state === "running") simple.append(el("p", { role: "status" }, "Asking the simple RAG the same question…"));
+    const simple = el("section", { class: "pane" }, el("h2", {}, "AI that does not check"), el("p", { class: "meta" }, "A simple RAG: it searches once, then answers. Same law, same model."));
+    if (other.state === "running") simple.append(el("p", { role: "status" }, "Asking it the same question…"));
     else if (other.state === "error") simple.append(el("p", {}, other.error));
     else simple.append(this.flagged(other), el("p", { class: "meta" }, "Passages it read: " + other.sources.join("; ")),
       el("p", { class: "verdict-line" }, other.unproven.length ? "The figures in red are in none of the passages it read." : "Nothing in this answer was checked."));
     const shown = item.outcome === "answered" || item.outcome === "needs_review";
     return el("div", { class: "versus" }, simple,
-      el("section", { class: "pane" }, el("h2", {}, "Agentic Legal RAG"), el("p", { class: "meta" }, "Each statement is checked against its article."),
+      el("section", { class: "pane" }, el("h2", {}, "Agentic Legal RAG"), el("p", { class: "meta" }, "It keeps the useful passages, then checks each statement against its article."),
         ...(shown ? item.claims.map((c) => el("div", { class: "pair" }, el("p", {}, c.text), el("div", { class: "foot " + c.verdict }, el("b", {}, VERDICT[c.verdict]), c.citation))) : [el("p", {}, item.message)]),
         item.sources.length ? el("p", { class: "meta" }, "Passages it kept: " + item.sources.map((s) => s.citation).join("; ")) : null,
         el("p", { class: "verdict-line" }, shown ? "Every statement names the article it rests on." : "It gives no answer rather than an unproven one.")));
