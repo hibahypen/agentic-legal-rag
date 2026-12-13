@@ -1,6 +1,6 @@
 from datetime import date
 
-from legal_rag.corpus.parse import MAX_UNSPLIT_CHARS, parse_articles
+from legal_rag.corpus.parse import MAX_UNSPLIT_CHARS, parse_document
 from legal_rag.corpus.sources import Source
 
 SOURCE = Source(
@@ -67,6 +67,54 @@ PARAGRAPH_2 = paragraph(  # corrigendum markers around corrected text
 )
 DUTIES = article("3", "Duties", PARAGRAPH_1 + SUBPARAGRAPH + MODREF + PARAGRAPH_1A + PARAGRAPH_2)
 
+
+def annex(number: str, title: str, body: str) -> str:
+    return (
+        f'<div id="anx_{number}"><p></p><hr class="separator-annex"/>'
+        f'<p class="title-annex-1">ANNEX {number}</p>'
+        f'<p class="title-annex-2">{title}</p>{body}</div>'
+    )
+
+
+def heading(inner: str) -> str:
+    return f'<p class="title-gr-seq-level-1">{inner}</p>'
+
+
+def item(label: str, text: str) -> str:
+    return f'<div><p class="norm">{label}<span> </span>{text}</p></div>'
+
+
+LONG_TEXT = "a requirement described at length " * (MAX_UNSPLIT_CHARS // 50)
+ANNEX_POINTS = annex(
+    "I",
+    "Long list",
+    '<p class="norm">The following uses are listed:</p>'
+    + point("1.", "Biometrics: " + LONG_TEXT)
+    + point("2.", "Employment: " + LONG_TEXT),
+)
+ANNEX_SECTIONS = annex(
+    "II",
+    "Registration",
+    heading("Section A — Providers")
+    + point("1.", "Provider name;")
+    + heading("Section 2")
+    + heading("Deployers")
+    + point("1.", "Deployer name;"),
+)
+ANNEX_PARTS = annex(
+    "III",
+    "Procedure",
+    heading("<span>1. </span><span>Introduction</span>")
+    + '<p class="norm">Short part.</p>'
+    + heading("2. Control")
+    + item("2.1.", "The application shall include: " + LONG_TEXT)
+    + point("(a)", "the name of the provider.")
+    + item("2.2.", "The decision is notified. " + LONG_TEXT)
+    + '<p class="list">It gives reasons.</p>'
+    + heading("3. Codes")
+    + "<table><tr><td><p>AIB 01</p></td><td><p>Emotion recognition</p></td></tr></table>",
+)
+
 DOCUMENT = f"""
 <html><body>
 <div id="cpt_I">
@@ -83,10 +131,11 @@ DOCUMENT = f"""
     {DUTIES}
   </div>
 </div>
+{ANNEX_POINTS}{ANNEX_SECTIONS}{ANNEX_PARTS}
 </body></html>
 """
 
-CHUNKS = {chunk.chunk_id: chunk for chunk in parse_articles(DOCUMENT, SOURCE)}
+CHUNKS = {chunk.chunk_id: chunk for chunk in parse_document(DOCUMENT, SOURCE)}
 
 
 def test_chunk_ids_follow_document_structure():
@@ -97,6 +146,14 @@ def test_chunk_ids_follow_document_structure():
         "test_act:art3:par1",
         "test_act:art3:par1a",
         "test_act:art3:par2",
+        "test_act:anxI:pt1",
+        "test_act:anxI:pt2",
+        "test_act:anxII:secA",
+        "test_act:anxII:sec2",
+        "test_act:anxIII:pt1",
+        "test_act:anxIII:pt2.1",
+        "test_act:anxIII:pt2.2",
+        "test_act:anxIII:pt3",
     ]
 
 
@@ -138,8 +195,38 @@ def test_metadata_and_citation():
     assert chunk.version_date == "2099-01-02"
     assert (chunk.chapter, chunk.chapter_title) == ("Chapter II", "Obligations")
     assert (chunk.section, chunk.section_title) == ("Section 1", "Providers")
-    assert chunk.article_title == "Duties"
+    assert chunk.title == "Duties"
     assert chunk.citation == "Test Act, Article 3(1a)"
     assert CHUNKS["test_act:art1:pt1"].citation == "Test Act, Article 1, point (1)"
     assert CHUNKS["test_act:art1:pt1"].section is None
     assert CHUNKS["test_act:art1:pt1"].to_dict()["citation"] == "Test Act, Article 1, point (1)"
+
+
+def test_long_annex_is_split_by_point_with_intro():
+    chunk = CHUNKS["test_act:anxI:pt2"]
+    assert chunk.text.startswith("The following uses are listed:\n2. Employment:")
+    assert "Biometrics" not in chunk.text
+    assert (chunk.article, chunk.annex, chunk.chapter) == (None, "I", None)
+    assert chunk.title == "Long list"
+    assert chunk.citation == "Test Act, Annex I, point 2"
+
+
+def test_annex_sections_with_title_in_same_or_next_heading():
+    first, second = CHUNKS["test_act:anxII:secA"], CHUNKS["test_act:anxII:sec2"]
+    assert (first.section, first.section_title) == ("Section A", "Providers")
+    assert (second.section, second.section_title) == ("Section 2", "Deployers")
+    assert first.text == "1. Provider name;"
+    assert first.citation == "Test Act, Annex II, Section A"
+
+
+def test_numbered_annex_parts_and_their_subpoints():
+    assert CHUNKS["test_act:anxIII:pt1"].text == "1. Introduction\nShort part."
+    lines = CHUNKS["test_act:anxIII:pt2.1"].text.splitlines()
+    assert lines[0] == "2. Control"
+    assert lines[1].startswith("2.1. The application")
+    assert lines[2] == "(a) the name of the provider."
+    assert CHUNKS["test_act:anxIII:pt2.2"].text.endswith("\nIt gives reasons.")
+
+
+def test_table_rows_are_one_line_each():
+    assert CHUNKS["test_act:anxIII:pt3"].text == "3. Codes\nAIB 01: Emotion recognition"

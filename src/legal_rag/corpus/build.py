@@ -10,7 +10,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from legal_rag.corpus.download import RAW_DIR, check_version
-from legal_rag.corpus.parse import Chunk, parse_articles
+from legal_rag.corpus.parse import Chunk, parse_document
 from legal_rag.corpus.sources import SOURCES, Source
 
 CHUNKS_PATH = Path("data/processed/chunks.jsonl")
@@ -28,7 +28,7 @@ def build_chunks(sources: Iterable[Source] = SOURCES, raw_dir: Path = RAW_DIR) -
             )
         document = path.read_text("utf-8")
         check_version(document, source)
-        chunks.extend(parse_articles(document, source))
+        chunks.extend(parse_document(document, source))
 
     marked = [chunk.chunk_id for chunk in chunks if EDITORIAL_MARKS.search(chunk.text)]
     if marked:
@@ -65,10 +65,12 @@ def main() -> int:
     write_chunks(chunks)
     for source in SOURCES:
         own = [chunk for chunk in chunks if chunk.instrument == source.instrument]
-        articles = {chunk.article for chunk in own}
+        articles = {chunk.article for chunk in own if chunk.article}
+        annexes = {chunk.annex for chunk in own if chunk.annex}
         lengths = sorted(len(chunk.text) for chunk in own)
         print(
-            f"{source.instrument}: {len(articles)} articles, {len(own)} chunks, "
+            f"{source.instrument}: {len(articles)} articles, {len(annexes)} annexes, "
+            f"{len(own)} chunks, "
             f"chars median {lengths[len(lengths) // 2]}, max {lengths[-1]}"
         )
     print(f"written to {CHUNKS_PATH}")
