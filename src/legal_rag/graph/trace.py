@@ -1,0 +1,51 @@
+"""Run the evidence graph on one question and print each step.
+
+Usage: python -m legal_rag.graph.trace "When must a data breach be reported?"
+"""
+
+import sys
+import time
+
+import httpx
+import ollama
+
+from legal_rag.config import load_settings
+from legal_rag.graph.evidence import build_evidence_graph
+from legal_rag.llm import OllamaJsonModel
+from legal_rag.retrieval.factory import open_retriever
+
+
+def describe(node: str, update: dict) -> str:
+    """One line on what a step decided."""
+    if node == "route":
+        return update.get("message") or f"search in {update['route'].instruments or 'all texts'}"
+    if node == "retrieve":
+        return ", ".join(passage.chunk.citation for passage in update["passages"]) or "nothing"
+    if node == "grade":
+        kept = [passage.chunk.citation for passage in update.get("evidence", [])]
+        return f"evidence: {'; '.join(kept)}" if kept else update["message"]
+    return f"search with {update['queries']}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = sys.argv[1:] if argv is None else argv
+    if len(arguments) != 1:
+        print('usage: python -m legal_rag.graph.trace "question"', file=sys.stderr)
+        return 2
+    try:
+        settings = load_settings()
+        with open_retriever(settings) as retriever:
+            graph = build_evidence_graph(retriever, OllamaJsonModel(settings), settings)
+            start = time.perf_counter()
+            for step in graph.stream({"question": arguments[0]}, stream_mode="updates"):
+                for node, update in step.items():
+                    elapsed = time.perf_counter() - start
+                    print(f"{elapsed:6.1f} s  {node}: {describe(node, update)}")
+    except (OSError, RuntimeError, ValueError, httpx.HTTPError, ollama.ResponseError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

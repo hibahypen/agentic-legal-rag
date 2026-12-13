@@ -138,6 +138,11 @@ def test_long_chunk_is_returned_once_and_whole(client):
     passages = retriever.search("erasure copies")
     assert ids(passages) == ["gdpr:art17:par1", "gdpr:art33:par1"]
     assert passages[0].chunk == long
+    assert passages[0].excerpt == "1. Rights:\n(b) erasure of copies."
+
+
+def test_similarity_is_the_cosine_of_the_closest_passage(retriever):
+    assert retriever.similarity("delete") == pytest.approx(1.0)
 
 
 def test_chunks_come_back_unchanged(retriever):

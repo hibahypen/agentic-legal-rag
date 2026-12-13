@@ -23,6 +23,7 @@ class Passage:
 
     chunk: Chunk
     score: float
+    excerpt: str  # the part of the chunk that matched, with its introduction
 
 
 class LegalRetriever:
@@ -85,5 +86,12 @@ class LegalRetriever:
             # A long chunk is indexed as several units: keep its best one.
             if doc.metadata["chunk_id"] not in passages:
                 chunk = Chunk(**{key: doc.metadata[key] for key in _CHUNK_FIELDS})
-                passages[chunk.chunk_id] = Passage(chunk, score)
+                passages[chunk.chunk_id] = Passage(
+                    chunk, score, doc.page_content.partition("\n")[2]
+                )
         return list(passages.values())[:k]
+
+    def similarity(self, query: str) -> float:
+        """Cosine similarity between the query and the closest passage."""
+        best = self._stores[RetrievalMode.DENSE].similarity_search_with_score(query, k=1)
+        return best[0][1] if best else 0.0

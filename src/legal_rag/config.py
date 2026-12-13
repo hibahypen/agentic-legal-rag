@@ -14,12 +14,18 @@ class ConfigError(ValueError):
 class Settings:
     ollama_base_url: str = "http://localhost:11434"
     embeddings_model: str = "nomic-embed-text"
+    llm_model: str = "granite4.1:3b"
+    llm_num_ctx: int = 8192
+    llm_max_tokens: int = 256
     qdrant_path: Path = Path("data/qdrant")
     qdrant_collection: str = "eu_legislation"
     sparse_cache_dir: Path = Path("data/models")
     retriever_k: int = 6
     # Candidates taken from each of the dense and sparse searches before fusion.
     retriever_candidates: int = 30
+    # Below this similarity with the closest passage, a question is off topic. Measured with
+    # nomic-embed-text: at least 0.65 on 41 relevant questions, at most 0.61 on unrelated ones.
+    min_similarity: float = 0.62
 
     def __post_init__(self) -> None:
         if not 0 < self.retriever_k <= self.retriever_candidates:
