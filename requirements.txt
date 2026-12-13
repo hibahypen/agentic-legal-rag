@@ -1,3 +1,6 @@
+# Corpus parsing
+beautifulsoup4==4.15.0
+
 # Dev
 pytest==9.2.0
 ruff==0.17.6
