@@ -16,7 +16,7 @@ class Settings:
     embeddings_model: str = "nomic-embed-text"
     llm_model: str = "granite4.1:3b"
     llm_num_ctx: int = 8192
-    llm_max_tokens: int = 256
+    llm_max_tokens: int = 700
     qdrant_path: Path = Path("data/qdrant")
     qdrant_collection: str = "eu_legislation"
     sparse_cache_dir: Path = Path("data/models")

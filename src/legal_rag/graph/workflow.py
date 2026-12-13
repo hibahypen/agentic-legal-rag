@@ -1,9 +1,9 @@
-"""Graph that gathers evidence for a question, or concludes that the corpus has none.
+"""Graph that answers a question: gather evidence, draft claims, audit each of them.
 
-route -> rewrite -> retrieve -> grade
-  |                               |
-  v                               v
-out of scope            evidence found / not found
+route -> rewrite -> retrieve -> grade -> draft -> audit -> answered / needs review
+  |                               |        |
+  v                               v        v
+out of scope                      not found
 
 The question is always rewritten before the search. Rewriting only after a failed search was tried
 first: the grader too often accepts a neighbouring passage, so the failure went unnoticed.
@@ -17,22 +17,26 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from legal_rag.config import Settings
+from legal_rag.graph.audit import AuditedClaim, audit_claim, cited_passage
+from legal_rag.graph.draft import DraftClaim, draft_claims
 from legal_rag.graph.prompts import Grade, Rewrite, grade_prompt, rewrite_prompt
 from legal_rag.graph.router import Route, route_question
 from legal_rag.llm import JsonModel, ask
 from legal_rag.retrieval.retriever import LegalRetriever, Passage
 
-Outcome = Literal["evidence_found", "not_found", "out_of_scope"]
+Outcome = Literal["answered", "needs_review", "not_found", "out_of_scope"]
 NOT_FOUND = "This cannot be determined from the documents."
 
 
-class EvidenceState(TypedDict, total=False):
+class AnswerState(TypedDict, total=False):
     question: str
     route: Route
     # The question, then its rewritten form. The latter may state a false rule: it is only a query.
     queries: list[str]
     passages: list[Passage]
     evidence: list[Passage]
+    draft: list[DraftClaim]
+    claims: list[AuditedClaim]
     llm_calls: int
     outcome: Outcome
     message: str
@@ -52,12 +56,12 @@ def interleave(rankings: Iterable[list[Passage]], limit: int) -> list[Passage]:
     return list(merged.values())
 
 
-def build_evidence_graph(
+def build_graph(
     retriever: LegalRetriever, model: JsonModel, settings: Settings
 ) -> CompiledStateGraph:
     """Compile the graph; invoke it with {"question": ...}."""
 
-    def route(state: EvidenceState) -> EvidenceState:
+    def route(state: AnswerState) -> AnswerState:
         question = state["question"]
         decision = route_question(question)
         named = decision.refusal or decision.instruments or decision.references
@@ -65,18 +69,18 @@ def build_evidence_graph(
             decision = replace(
                 decision, refusal="The question does not seem to concern the GDPR or AI Act."
             )
-        update: EvidenceState = {"route": decision, "evidence": [], "llm_calls": 0}
+        update: AnswerState = {"route": decision, "evidence": [], "claims": [], "llm_calls": 0}
         if decision.refusal:
             update |= {"outcome": "out_of_scope", "message": decision.refusal}
         return update
 
-    def rewrite(state: EvidenceState) -> EvidenceState:
+    def rewrite(state: AnswerState) -> AnswerState:
         question = state["question"]
         answer = ask(model, rewrite_prompt(question), Rewrite)
         rewritten = [answer.provision] if answer and answer.provision.strip() else []
         return {"queries": [question, *rewritten], "llm_calls": state["llm_calls"] + 1}
 
-    def retrieve(state: EvidenceState) -> EvidenceState:
+    def retrieve(state: AnswerState) -> AnswerState:
         decision, rankings = state["route"], []
         # A question about both instruments is searched in each, so that neither hides the other.
         for instrument in decision.instruments or (None,):
@@ -93,7 +97,7 @@ def build_evidence_graph(
                 rankings.append(retriever.search(query, instrument=instrument))
         return {"passages": interleave(rankings, settings.retriever_k)}
 
-    def grade(state: EvidenceState) -> EvidenceState:
+    def grade(state: AnswerState) -> AnswerState:
         passages, calls = state["passages"], state["llm_calls"]
         numbers: set[int] = set()
         if passages:
@@ -103,18 +107,51 @@ def build_evidence_graph(
             numbers = set(answer.answering) if answer else set()
         kept = [passage for number, passage in enumerate(passages, 1) if number in numbers]
         if kept:
-            return {"evidence": kept, "llm_calls": calls, "outcome": "evidence_found"}
+            return {"evidence": kept, "llm_calls": calls}
         return {"llm_calls": calls, "outcome": "not_found", "message": NOT_FOUND}
 
-    def after_route(state: EvidenceState) -> Literal["rewrite", "__end__"]:
+    def draft(state: AnswerState) -> AnswerState:
+        claims = draft_claims(model, state["question"], state["evidence"])
+        update: AnswerState = {"draft": claims, "llm_calls": state["llm_calls"] + 1}
+        if not claims:
+            update |= {"outcome": "not_found", "message": NOT_FOUND}
+        return update
+
+    def audit(state: AnswerState) -> AnswerState:
+        audited, calls = [], state["llm_calls"]
+        for claim in state["draft"]:
+            passage = cited_passage(claim, state["evidence"])
+            if passage is None:
+                reason = "The cited source is not among the retrieved passages."
+                audited.append(AuditedClaim(claim.text, None, "not_supported", reason))
+                continue
+            result, used = audit_claim(model, claim, passage)
+            audited.append(result)
+            calls += used
+        sure = all(claim.verdict == "supported" for claim in audited)
+        return {
+            "claims": audited,
+            "llm_calls": calls,
+            "outcome": "answered" if sure else "needs_review",
+        }
+
+    def after_route(state: AnswerState) -> Literal["rewrite", "__end__"]:
         return END if state["route"].refusal else "rewrite"
 
-    graph = StateGraph(EvidenceState)
-    for node in (route, rewrite, retrieve, grade):
+    def after_grade(state: AnswerState) -> Literal["draft", "__end__"]:
+        return "draft" if state["evidence"] else END
+
+    def after_draft(state: AnswerState) -> Literal["audit", "__end__"]:
+        return "audit" if state["draft"] else END
+
+    graph = StateGraph(AnswerState)
+    for node in (route, rewrite, retrieve, grade, draft, audit):
         graph.add_node(node.__name__, node)
     graph.add_edge(START, "route")
     graph.add_conditional_edges("route", after_route)
     graph.add_edge("rewrite", "retrieve")
     graph.add_edge("retrieve", "grade")
-    graph.add_edge("grade", END)
+    graph.add_conditional_edges("grade", after_grade)
+    graph.add_conditional_edges("draft", after_draft)
+    graph.add_edge("audit", END)
     return graph.compile()

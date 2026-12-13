@@ -1,4 +1,4 @@
-"""Run the evidence graph on one question and print each step.
+"""Run the graph on one question and print each step.
 
 Usage: python -m legal_rag.graph.trace "When must a data breach be reported?"
 """
@@ -10,7 +10,8 @@ import httpx
 import ollama
 
 from legal_rag.config import load_settings
-from legal_rag.graph.evidence import build_evidence_graph
+from legal_rag.graph.answer import format_answer
+from legal_rag.graph.workflow import build_graph
 from legal_rag.llm import OllamaJsonModel
 from legal_rag.retrieval.factory import open_retriever
 
@@ -24,6 +25,11 @@ def describe(node: str, update: dict) -> str:
     if node == "grade":
         kept = [passage.chunk.citation for passage in update.get("evidence", [])]
         return f"evidence: {'; '.join(kept)}" if kept else update["message"]
+    if node == "draft":
+        return f"claims: {len(update['draft'])}" if update["draft"] else update["message"]
+    if node == "audit":
+        verdicts = [claim.verdict for claim in update["claims"]]
+        return f"{update['outcome']} ({', '.join(verdicts)})"
     return f"search with {update['queries']}"
 
 
@@ -35,12 +41,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         settings = load_settings()
         with open_retriever(settings) as retriever:
-            graph = build_evidence_graph(retriever, OllamaJsonModel(settings), settings)
+            graph = build_graph(retriever, OllamaJsonModel(settings), settings)
             start = time.perf_counter()
+            state: dict = {}
             for step in graph.stream({"question": arguments[0]}, stream_mode="updates"):
                 for node, update in step.items():
+                    state |= update
                     elapsed = time.perf_counter() - start
                     print(f"{elapsed:6.1f} s  {node}: {describe(node, update)}")
+            print(f"\n{format_answer(state)}")
     except (OSError, RuntimeError, ValueError, httpx.HTTPError, ollama.ResponseError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

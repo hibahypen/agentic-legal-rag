@@ -1,0 +1,44 @@
+{"id": "a01t", "chunk_id": "gdpr:art33:par1", "claim": "The controller must report a personal data breach to the supervisory authority within 72 hours where feasible, unless it is unlikely to put people at risk.", "supported": true, "kind": "paraphrase"}
+{"id": "a01f", "chunk_id": "gdpr:art33:par1", "claim": "The controller must report a personal data breach to the supervisory authority within 48 hours.", "supported": false, "kind": "number"}
+{"id": "a02t", "chunk_id": "gdpr:art34:par3", "claim": "People need not be told individually about a breach if that would take disproportionate effort, but a public communication is then needed.", "supported": true, "kind": "paraphrase"}
+{"id": "a02f", "chunk_id": "gdpr:art34:par3", "claim": "If informing people about a breach would take disproportionate effort, the controller does not have to communicate at all.", "supported": false, "kind": "exception"}
+{"id": "a03t", "chunk_id": "gdpr:art8:par1", "claim": "Member States may lower the age at which a child can consent, but not below 13 years.", "supported": true, "kind": "paraphrase"}
+{"id": "a03f", "chunk_id": "gdpr:art8:par1", "claim": "Member States may lower the age at which a child can consent to 10 years.", "supported": false, "kind": "number"}
+{"id": "a04t", "chunk_id": "gdpr:art17:par3", "claim": "The right to erasure does not apply when processing is necessary for legal claims.", "supported": true, "kind": "paraphrase"}
+{"id": "a04f", "chunk_id": "gdpr:art17:par3", "claim": "The right to erasure applies even when processing is necessary for legal claims.", "supported": false, "kind": "negation"}
+{"id": "a05t", "chunk_id": "gdpr:art37:par1", "claim": "A public authority must designate a data protection officer, except courts acting in their judicial capacity.", "supported": true, "kind": "paraphrase"}
+{"id": "a05f", "chunk_id": "gdpr:art37:par1", "claim": "Every company with more than 50 employees must designate a data protection officer.", "supported": false, "kind": "addition"}
+{"id": "a06t", "chunk_id": "gdpr:art22:par2", "claim": "A solely automated decision is allowed if it is based on the person's explicit consent.", "supported": true, "kind": "paraphrase"}
+{"id": "a06f", "chunk_id": "gdpr:art22:par2", "claim": "A solely automated decision is never allowed, even with the person's explicit consent.", "supported": false, "kind": "negation"}
+{"id": "a07t", "chunk_id": "gdpr:art83:par4", "claim": "Breaching the obligations of Articles 25 to 39 can lead to a fine of up to 10 million euros or 2 % of worldwide turnover.", "supported": true, "kind": "paraphrase"}
+{"id": "a07f", "chunk_id": "gdpr:art83:par4", "claim": "Breaching the obligations of Articles 25 to 39 can lead to a fine of up to 20 million euros or 4 % of worldwide turnover.", "supported": false, "kind": "number"}
+{"id": "a08t", "chunk_id": "gdpr:art30:par5", "claim": "An organisation with fewer than 250 employees must still keep records if its processing is not occasional.", "supported": true, "kind": "paraphrase"}
+{"id": "a08f", "chunk_id": "gdpr:art30:par5", "claim": "Organisations with fewer than 250 employees never have to keep records of processing.", "supported": false, "kind": "exception"}
+{"id": "a09t", "chunk_id": "gdpr:art12:par3", "claim": "The controller must answer a request within one month, which can be extended by two months for complex requests.", "supported": true, "kind": "paraphrase"}
+{"id": "a09f", "chunk_id": "gdpr:art12:par3", "claim": "The controller must answer a request within one month and this period can never be extended.", "supported": false, "kind": "modality"}
+{"id": "a10t", "chunk_id": "gdpr:art77:par1", "claim": "A person can complain to the supervisory authority of the Member State where they work.", "supported": true, "kind": "paraphrase"}
+{"id": "a10f", "chunk_id": "gdpr:art77:par1", "claim": "A person can only complain to the supervisory authority of the Member State where the company is established.", "supported": false, "kind": "exception"}
+{"id": "a11t", "chunk_id": "ai_act:art50:par1", "claim": "Providers must design AI systems that interact with people so that they know they are dealing with an AI, unless it is obvious.", "supported": true, "kind": "paraphrase"}
+{"id": "a11f", "chunk_id": "ai_act:art50:par1", "claim": "Users must tell the authorities when they interact with an AI system.", "supported": false, "kind": "actor"}
+{"id": "a12t", "chunk_id": "ai_act:art50:par4", "claim": "Deployers of AI systems that create deep fakes must disclose that the content is artificial.", "supported": true, "kind": "paraphrase"}
+{"id": "a12f", "chunk_id": "ai_act:art50:par4", "claim": "Deep fakes that are clearly artistic are exempt from any disclosure.", "supported": false, "kind": "negation"}
+{"id": "a13t", "chunk_id": "ai_act:art99:par4", "claim": "Breaching the obligations of deployers can cost up to EUR 15 000 000 or 3 % of worldwide annual turnover.", "supported": true, "kind": "paraphrase"}
+{"id": "a13f", "chunk_id": "ai_act:art99:par4", "claim": "Breaching the obligations of deployers can cost up to EUR 35 000 000 or 7 % of worldwide annual turnover.", "supported": false, "kind": "number"}
+{"id": "a14t", "chunk_id": "ai_act:art99:par6", "claim": "For SMEs, the lower of the percentage or the amount applies.", "supported": true, "kind": "paraphrase"}
+{"id": "a14f", "chunk_id": "ai_act:art99:par6", "claim": "For SMEs, the higher of the percentage or the amount applies.", "supported": false, "kind": "negation"}
+{"id": "a15t", "chunk_id": "ai_act:art18:par1", "claim": "Providers must keep the technical documentation of a high-risk AI system available to authorities for 10 years.", "supported": true, "kind": "paraphrase"}
+{"id": "a15f", "chunk_id": "ai_act:art18:par1", "claim": "Deployers must keep the technical documentation of a high-risk AI system for 10 years.", "supported": false, "kind": "actor"}
+{"id": "a16t", "chunk_id": "ai_act:art4:par1", "claim": "Providers and deployers must take measures to support the AI literacy of their staff.", "supported": true, "kind": "paraphrase"}
+{"id": "a16f", "chunk_id": "ai_act:art4:par1", "claim": "Providers and deployers must guarantee a specific level of AI literacy for each employee.", "supported": false, "kind": "negation"}
+{"id": "a17t", "chunk_id": "ai_act:art73:par2", "claim": "A serious incident must be reported at the latest 15 days after the provider becomes aware of it.", "supported": true, "kind": "paraphrase"}
+{"id": "a17f", "chunk_id": "ai_act:art73:par2", "claim": "A serious incident must be reported at the latest 30 days after the provider becomes aware of it.", "supported": false, "kind": "number"}
+{"id": "a18t", "chunk_id": "ai_act:art26:par6", "claim": "Deployers must keep the logs of a high-risk AI system for at least six months.", "supported": true, "kind": "paraphrase"}
+{"id": "a18f", "chunk_id": "ai_act:art26:par6", "claim": "Deployers may delete the logs of a high-risk AI system at any time.", "supported": false, "kind": "modality"}
+{"id": "a19t", "chunk_id": "ai_act:art6:par3", "claim": "An Annex III system that profiles people is always considered high-risk.", "supported": true, "kind": "paraphrase"}
+{"id": "a19f", "chunk_id": "ai_act:art6:par3", "claim": "An Annex III system that only performs a narrow procedural task is considered high-risk even if it poses no significant risk.", "supported": false, "kind": "negation"}
+{"id": "a20t", "chunk_id": "ai_act:art14:par1", "claim": "High-risk AI systems must be designed so that people can oversee them while they are in use.", "supported": true, "kind": "paraphrase"}
+{"id": "a20f", "chunk_id": "ai_act:art14:par1", "claim": "High-risk AI systems must be supervised by at least two certified engineers while they are in use.", "supported": false, "kind": "addition"}
+{"id": "a21t", "chunk_id": "gdpr:art7:par3", "claim": "Withdrawing consent must be as easy as giving it.", "supported": true, "kind": "paraphrase"}
+{"id": "a21f", "chunk_id": "gdpr:art7:par3", "claim": "Withdrawing consent makes all earlier processing unlawful.", "supported": false, "kind": "exception"}
+{"id": "a22t", "chunk_id": "gdpr:art28:par3", "claim": "The contract with a processor must require it to act only on documented instructions from the controller.", "supported": true, "kind": "paraphrase"}
+{"id": "a22f", "chunk_id": "gdpr:art28:par3", "claim": "The contract must allow the processor to decide by itself the purposes of the processing.", "supported": false, "kind": "actor"}
