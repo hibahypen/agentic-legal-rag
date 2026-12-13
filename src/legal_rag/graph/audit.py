@@ -28,6 +28,8 @@ _SMALL_NUMBERS = (
 _NUMBER_WORDS = {word: float(value) for value, word in enumerate(_SMALL_NUMBERS, 1)}
 _FINE = re.compile(r"EUR|€|euros?\b|%|per ?cent", re.I)
 _COMPARISON = re.compile(r"whichever (?:thereof )?is (higher|lower)")
+# From the first limit to "whichever is higher": the words to show when a claim omits one of them.
+_BOTH_LIMITS = re.compile(r"up to (?:EUR )?\d.*?whichever (?:thereof )?is (?:higher|lower)", re.S)
 
 
 class Check(BaseModel):
@@ -66,10 +68,15 @@ not_supported: the passage does not state it, or says something different (other
 person, opposite rule)."""
 
 
+def find_numbers(text: str) -> list[str]:
+    """Numbers written in digits, as they appear."""
+    return [match.strip() for match in _NUMBER.findall(text)]
+
+
 def numbers(text: str) -> set[float]:
     """Numeric values written in digits: '20 000 000' and '20 million' are the same."""
     values = set()
-    for match in _NUMBER.findall(text):
+    for match in find_numbers(text):
         digits, *scale = re.split(r"\s+(?=million|billion)", match)
         value = float(re.sub(r"[ ,\u00a0]", "", digits))
         values.add(value * _SCALES[scale[0]] if scale else value)
@@ -117,7 +124,9 @@ def audit_claim(model: JsonModel, claim: DraftClaim, passage: Passage) -> tuple[
 
     if misses_fine_alternative(claim.text, passage):
         reason = "The cited text sets an amount or a share of turnover, and says which one applies."
-        return AuditedClaim(claim.text, passage, "partially_supported", reason), 0
+        limits = _BOTH_LIMITS.search(passage.chunk.text)
+        quote = limits.group(0) if limits else ""
+        return AuditedClaim(claim.text, passage, "partially_supported", reason, quote), 0
 
     check = ask(model, audit_prompt(claim.text, passage.chunk.text), Check)
     if check is None:

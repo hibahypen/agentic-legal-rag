@@ -91,6 +91,9 @@ def test_fine_must_give_both_limits(claim, misses):
 def test_incomplete_fine_is_partially_supported_without_llm():
     result, calls = audit("The maximum fine is 20,000,000 EUR.", make_passage(FINE))
     assert (result.verdict, calls) == ("partially_supported", 0)
+    # The omitted limit is quoted, so that the reader sees it at once.
+    assert result.quote.startswith("up to 20 000 000 EUR, or up to 4 %")
+    assert result.quote.endswith("whichever is higher")
 
 
 def test_verdict_needs_an_exact_quote():

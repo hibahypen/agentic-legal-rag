@@ -37,6 +37,31 @@ def describe(node: str, update: dict) -> str:
     return f"question reworded, likely articles: {titles or 'none'}"
 
 
+def summarize(node: str, update: dict) -> str:
+    """What a step found, in a few words for the interface."""
+    if node == "route":
+        if update["route"].refusal:
+            return "Out of scope"
+        return " and ".join(update["route"].instruments) or "GDPR and AI Act"
+    if node == "rewrite":
+        titles = "; ".join(dict.fromkeys(heading.title for heading in update["headings"]))
+        return titles or "Legal terms"
+    if node == "retrieve":
+        return _count(len(update["passages"]), "passage") + " read"
+    if node == "grade":
+        return f"{len(update.get('evidence', []))} kept"
+    if node == "draft":
+        return _count(len(update["draft"]), "statement")
+    if node == "audit":
+        proven = sum(claim.verdict == "supported" for claim in update["claims"])
+        return f"{proven} of {len(update['claims'])} proven"
+    return "Rejected" if update["outcome"] == "rejected" else "Published"
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}{'' if number == 1 else 's'}"
+
+
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
     if len(arguments) != 1:

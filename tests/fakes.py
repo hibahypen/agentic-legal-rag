@@ -43,7 +43,7 @@ class FakeRetriever:
     def headings(self):
         return HEADINGS
 
-    def search(self, query, k=None, instrument=None, article=None, annex=None):
+    def search(self, query, k=None, mode=None, instrument=None, article=None, annex=None):
         self.calls.append((query, instrument, article, annex))
         found = self.results.get(query, [])
         return [
@@ -66,6 +66,9 @@ class FakeModel:
         self.prompts.append(prompt)
         output = self.outputs.pop(0)
         return output if isinstance(output, str) else json.dumps(output)
+
+    def write(self, prompt):
+        return self.generate(prompt, None)
 
 
 def articles(passages):

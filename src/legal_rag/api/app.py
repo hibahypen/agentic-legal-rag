@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from legal_rag.api.schemas import Answer, AskRequest, Failure, Health, ResumeRequest
+from legal_rag.api.schemas import Answer, AskRequest, Baseline, Failure, Health, ResumeRequest
 from legal_rag.api.service import AnswerService, UnknownAnswerError
 from legal_rag.config import Settings, load_settings
 from legal_rag.llm import OllamaJsonModel
@@ -67,8 +67,14 @@ def create_app(service: AnswerService, model_check: Callable[[], None] = check_m
 
     @app.post("/ask/stream")
     def ask_stream(request: AskRequest) -> StreamingResponse:
-        """Same as /ask as server-sent events: `step` for each step, then `answer` or `error`."""
+        """Same as /ask as server-sent events: `step` for each step, `evidence` once
+        the passages are chosen, then `answer` or `error`."""
         return StreamingResponse(_events(service, request.question), media_type="text/event-stream")
+
+    @app.post("/baseline")
+    def baseline(request: AskRequest) -> Baseline:
+        """Answer of a simple RAG without any check, for comparison."""
+        return service.baseline(request.question)
 
     @app.post("/resume")
     def resume(request: ResumeRequest) -> Answer:
@@ -91,7 +97,7 @@ def _events(service: AnswerService, question: str) -> Iterator[str]:
 
     def run() -> None:
         try:
-            answer = service.ask(question, lambda step: events.put(_event("step", step)))
+            answer = service.ask(question, lambda name, data: events.put(_event(name, data)))
             events.put(_event("answer", answer))
         except Exception as error:
             logger.exception("question failed")

@@ -17,8 +17,14 @@ class JsonModel(Protocol):
     def generate(self, prompt: str, schema: dict) -> str: ...
 
 
+class TextModel(Protocol):
+    """Anything that answers a prompt with free text."""
+
+    def write(self, prompt: str) -> str: ...
+
+
 class OllamaJsonModel:
-    """Chat model served by Ollama; the schema constrains the generated tokens."""
+    """Chat model served by Ollama; a schema, if given, constrains the generated tokens."""
 
     def __init__(self, settings: Settings) -> None:
         self._chat = ChatOllama(
@@ -32,6 +38,9 @@ class OllamaJsonModel:
 
     def generate(self, prompt: str, schema: dict) -> str:
         return str(self._chat.invoke(prompt, format=schema).content)
+
+    def write(self, prompt: str) -> str:
+        return str(self._chat.invoke(prompt).content)
 
 
 def ask[Output: BaseModel](model: JsonModel, prompt: str, output: type[Output]) -> Output | None:

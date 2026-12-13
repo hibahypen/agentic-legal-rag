@@ -44,8 +44,24 @@ class Step(BaseModel):
     """One step of the graph, in words."""
 
     node: str
+    summary: str
     detail: str
+    found: list[str] = []  # citations of the passages found by the search
     seconds: float
+
+
+class Evidence(BaseModel):
+    """Sent as soon as the evidence is chosen, before the answer is written."""
+
+    sources: list[Source]
+
+
+class Baseline(BaseModel):
+    """Answer of the simple RAG. `unproven`: figures that none of its passages contains."""
+
+    text: str
+    sources: list[str]
+    unproven: list[str]
 
 
 class Answer(BaseModel):

@@ -6,18 +6,22 @@ import uuid
 from collections.abc import Callable
 
 from langgraph.types import Command
+from pydantic import BaseModel
 
-from legal_rag.api.schemas import Answer, Claim, Source, Step
+from legal_rag.api.schemas import Answer, Baseline, Claim, Evidence, Source, Step
+from legal_rag.baseline.naive import answer_naively
 from legal_rag.config import Settings
 from legal_rag.corpus.sources import SOURCES
 from legal_rag.graph.answer import format_answer, limits
 from legal_rag.graph.review import Review, apply_review, make_checkpointer
-from legal_rag.graph.trace import describe
+from legal_rag.graph.trace import describe, summarize
 from legal_rag.graph.workflow import AnswerState, build_graph
 from legal_rag.llm import JsonModel
 from legal_rag.retrieval.retriever import LegalRetriever, Passage
 
 MAX_PENDING = 100
+# Called with the name of the event ("step" or "evidence") and its content.
+Listener = Callable[[str, BaseModel], None]
 _URLS = {source.instrument: source.url for source in SOURCES}
 
 
@@ -29,15 +33,26 @@ class AnswerService:
     """The local model and index serve one question at a time: others wait for their turn."""
 
     def __init__(self, retriever: LegalRetriever, model: JsonModel, settings: Settings) -> None:
+        self._retriever, self._model = retriever, model
         self._memory = make_checkpointer()
         self._graph = build_graph(retriever, model, settings, self._memory)
         self._lock = threading.Lock()
         self._pending: dict[str, list[Step]] = {}  # steps so far, oldest answer first
 
-    def ask(self, question: str, on_step: Callable[[Step], None] = lambda step: None) -> Answer:
-        """Answer a question, calling `on_step` after each step of the graph."""
+    def ask(self, question: str, listener: Listener = lambda name, data: None) -> Answer:
+        """Answer a question, telling `listener` about each step as it ends."""
         with self._lock:
-            return self._run(uuid.uuid4().hex, {"question": question}, [], on_step)
+            return self._run(uuid.uuid4().hex, {"question": question}, [], listener)
+
+    def baseline(self, question: str) -> Baseline:
+        """Answer of the simple RAG to the same question."""
+        with self._lock:
+            answer = answer_naively(self._retriever, self._model, question)
+        return Baseline(
+            text=answer.text,
+            sources=[passage.chunk.citation for passage in answer.passages],
+            unproven=answer.unproven,
+        )
 
     def resume(self, answer_id: str, review: Review) -> Answer:
         """Apply the decision of a reviewer.
@@ -50,14 +65,14 @@ class AnswerService:
             # Checked before resuming, so that a wrong request leaves the answer pending.
             apply_review(self._graph.get_state(_config(answer_id)).values["claims"], review)
             command = Command(resume=review.model_dump())
-            return self._run(answer_id, command, self._pending[answer_id], lambda step: None)
+            return self._run(answer_id, command, self._pending[answer_id], lambda *event: None)
 
     def _run(
         self,
         answer_id: str,
         graph_input: dict | Command,
         steps: list[Step],
-        on_step: Callable[[Step], None],
+        listener: Listener,
     ) -> Answer:
         config, start, steps = _config(answer_id), time.perf_counter(), list(steps)
         paused = False
@@ -68,8 +83,18 @@ class AnswerService:
                         paused = True
                         continue
                     elapsed = round(time.perf_counter() - start, 1)
-                    steps.append(Step(node=node, detail=describe(node, values), seconds=elapsed))
-                    on_step(steps[-1])
+                    step = Step(
+                        node=node,
+                        summary=summarize(node, values),
+                        detail=describe(node, values),
+                        found=[passage.chunk.citation for passage in values.get("passages", [])],
+                        seconds=elapsed,
+                    )
+                    steps.append(step)
+                    listener("step", step)
+                    if evidence := values.get("evidence"):
+                        sources = [_to_source(passage) for passage in evidence]
+                        listener("evidence", Evidence(sources=sources))
             answer = _to_answer(answer_id, self._graph.get_state(config).values, steps)
         finally:
             if not paused:

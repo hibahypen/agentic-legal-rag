@@ -109,8 +109,19 @@ def test_oldest_pending_answer_is_dropped(monkeypatch):
 
 def test_stream_sends_steps_then_the_answer():
     received = events(make_client(*SURE))
-    assert [name for name, _ in received] == ["step"] * 6 + ["answer"]
-    assert received[0][1]["node"] == "route"
+    # The sources are known before the answer is written.
+    assert [name for name, _ in received] == ["step"] * 4 + ["evidence"] + ["step"] * 2 + ["answer"]
+    steps = [data for name, data in received if name == "step"]
+    assert [(step["node"], step["summary"]) for step in steps] == [
+        ("route", "GDPR and AI Act"),
+        ("rewrite", "Legal terms"),
+        ("retrieve", "1 passage read"),
+        ("grade", "1 kept"),
+        ("draft", "1 statement"),
+        ("audit", "1 of 1 proven"),
+    ]
+    assert steps[2]["found"] == ["GDPR, Article 1"]
+    assert received[4][1]["sources"][0]["citation"] == "GDPR, Article 1"
     assert received[-1][1]["outcome"] == "answered"
 
 
@@ -137,4 +148,14 @@ def test_health():
     assert make_client(check=down).get("/health").json() == {
         "status": "unavailable",
         "detail": "Ollama: refused",
+    }
+
+
+def test_baseline_reports_figures_without_proof():
+    client = make_client("You have 72 hours under Article 33.")
+    answer = client.post("/baseline", json={"question": "q"}).json()
+    assert answer == {
+        "text": "You have 72 hours under Article 33.",
+        "sources": ["GDPR, Article 1"],
+        "unproven": ["72"],
     }
