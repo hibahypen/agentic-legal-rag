@@ -4,6 +4,7 @@ from fakes import REWRITE, FakeModel, FakeRetriever, checked, drafted, passage
 from legal_rag.api.service import AnswerService
 from legal_rag.config import Settings
 from legal_rag.eval.answers import (
+    FILES,
     Fact,
     TamperedRetriever,
     TestQuestion,
@@ -101,14 +102,15 @@ def test_interrupted_evaluation_continues_and_is_reported(tmp_path):
     ]
     assert model.outputs == []
     assert all(cites_expected(r) for r in records)
-    text = report([ANSWERABLE], records)
+    text = report([ANSWERABLE], records, "reading.md")
     assert "| All expected provisions cited | 2/2 (100%) | 2/2 (100%) |" in text
     assert "| t1 | q | partial x2 | partial x2 |" in text
     assert "run 1, 2 (partial, answered; cites GDPR, Article 1): Claim x." in text
 
 
-def test_questions_of_the_final_evaluation_are_valid():
-    questions = read_test_questions()
+@pytest.mark.parametrize("files", FILES.values(), ids=FILES)
+def test_questions_of_the_final_evaluation_are_valid(files):
+    questions = read_test_questions(files.questions)
     assert len({q.id for q in questions}) == len(questions) == 24
     for question in questions:
         # Expected facts and passages go together; the others must be refused.

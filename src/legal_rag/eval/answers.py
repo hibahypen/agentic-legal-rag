@@ -1,7 +1,9 @@
 """Final evaluation: the graph against the simple RAG, on questions never used for development.
 
-Usage: python -m legal_rag.eval.answers run [runs]   ask the questions (about 1 h, can be resumed)
-       python -m legal_rag.eval.answers report       write the results from the saved answers
+Usage: python -m legal_rag.eval.answers run 2      ask the questions (about 1 h, can be resumed)
+       python -m legal_rag.eval.answers report 2   write the results from the saved answers
+
+1 is the first evaluation, 2 the one made with new questions after the drafting was changed.
 
 The scoring rules were written before any answer was seen. They look for expected facts with
 patterns, so each answer is also listed in full for a human reading.
@@ -26,10 +28,7 @@ from legal_rag.llm import OllamaJsonModel
 from legal_rag.retrieval.factory import open_retriever
 from legal_rag.retrieval.retriever import LegalRetriever, Passage
 
-QUESTIONS = Path("data/eval/test_questions.jsonl")
-ANSWERS = Path("results/evaluation_answers.jsonl")
-REPORT = Path("results/evaluation.md")
-DEFAULT_RUNS = 3
+RUNS = 3
 SYSTEMS = {"graph": "Graph", "simple": "Simple RAG"}
 KINDS = {
     "direct": "Direct",
@@ -47,6 +46,32 @@ _REFUSAL = re.compile(
     r"|not (?:mentioned|provided|specified|contained|addressed|available|included)",
     re.I,
 )
+
+
+@dataclass(frozen=True)
+class Files:
+    """Files of one evaluation. `reading`: page next to the report, written by hand."""
+
+    questions: Path
+    answers: Path
+    report: Path
+    reading: str
+
+
+FILES = {
+    "1": Files(
+        Path("data/eval/test_questions.jsonl"),
+        Path("results/evaluation_answers.jsonl"),
+        Path("results/evaluation.md"),
+        "evaluation_reading.md",
+    ),
+    "2": Files(
+        Path("data/eval/test2_questions.jsonl"),
+        Path("results/evaluation2_answers.jsonl"),
+        Path("results/evaluation2.md"),
+        "evaluation2_reading.md",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -95,7 +120,7 @@ class TamperedRetriever:
         return replace(passage, chunk=chunk, excerpt=passage.excerpt + added)
 
 
-def read_test_questions(path: Path = QUESTIONS) -> list[TestQuestion]:
+def read_test_questions(path: Path) -> list[TestQuestion]:
     rows = [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
     return [
         TestQuestion(
@@ -156,7 +181,7 @@ def collect(
     tampered: TamperedRetriever,
     citations: dict[str, str],
     runs: int,
-    path: Path = ANSWERS,
+    path: Path,
 ) -> None:
     """Ask every question to both systems and append the answers to `path`.
 
@@ -223,13 +248,13 @@ def ask_both(question: TestQuestion, service: AnswerService) -> list[dict]:
     ]
 
 
-def read_records(path: Path = ANSWERS) -> list[dict]:
+def read_records(path: Path) -> list[dict]:
     if not path.exists():
         return []
     return [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
 
 
-def report(questions: Sequence[TestQuestion], records: Sequence[dict]) -> str:
+def report(questions: Sequence[TestQuestion], records: Sequence[dict], reading: str) -> str:
     """Markdown report. A question counts once per run."""
     by_id = {question.id: question for question in questions}
     # Read again from the text, so that a fix of `cited_in` needs no new answers.
@@ -243,7 +268,7 @@ def report(questions: Sequence[TestQuestion], records: Sequence[dict]) -> str:
         "# Evaluation",
         f"{len(questions)} questions, {runs} runs each, same model, index and number of passages.",
         "The grades look for expected words. They can be wrong both ways: see "
-        "[the reading of every answer](evaluation_reading.md).",
+        f"[the reading of every answer]({reading}).",
         "## Grades",
         _grade_table(graded),
         "Complete: all expected facts. Partial: some of them. Refused: no answer although the "
@@ -389,27 +414,24 @@ def _answers(question: TestQuestion, graded: list) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
-    command, rest = (arguments[0], arguments[1:]) if arguments else ("", [])
-    valid = command == "report" and not rest
-    valid = valid or (command == "run" and len(rest) <= 1 and all(map(str.isdigit, rest)))
-    if not valid:
-        print("usage: python -m legal_rag.eval.answers run [runs] | report", file=sys.stderr)
+    if len(arguments) != 2 or arguments[0] not in ("run", "report") or arguments[1] not in FILES:
+        print("usage: python -m legal_rag.eval.answers run|report 1|2", file=sys.stderr)
         return 2
+    command, files = arguments[0], FILES[arguments[1]]
     try:
-        questions = read_test_questions()
+        questions = read_test_questions(files.questions)
         if command == "run":
             settings = load_settings()
             citations = {chunk.chunk_id: chunk.citation for chunk in read_chunks()}
             with open_retriever(settings) as retriever:
                 tampered = TamperedRetriever(retriever)
                 service = AnswerService(tampered, OllamaJsonModel(settings), settings)
-                runs = int(rest[0]) if rest else DEFAULT_RUNS
-                collect(questions, service, tampered, citations, runs)
-        records = read_records()
+                collect(questions, service, tampered, citations, RUNS, files.answers)
+        records = read_records(files.answers)
         if not records:
-            raise ValueError(f"{ANSWERS} is empty: run the evaluation first")
-        REPORT.write_text(report(questions, records), "utf-8")
-        print(f"written: {REPORT}")
+            raise ValueError(f"{files.answers} is empty: run the evaluation first")
+        files.report.write_text(report(questions, records, files.reading), "utf-8")
+        print(f"written: {files.report}")
     except (OSError, RuntimeError, ValueError, httpx.HTTPError, ollama.ResponseError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
