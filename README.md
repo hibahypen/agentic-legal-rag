@@ -195,3 +195,8 @@ Texts © European Union, from [EUR-Lex](https://eur-lex.europa.eu):
 
 The exact files used, with their addresses and checksums, are listed in
 [data/raw/manifest.json](data/raw/manifest.json).
+
+## License
+
+The code is under the [MIT license](LICENSE). It does not cover the legal texts, which remain
+© European Union.
