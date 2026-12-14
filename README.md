@@ -1,25 +1,19 @@
 # Agentic Legal RAG
 
-Questions and answers on two European laws, the GDPR and the AI Act, where every statement is checked
-against the article it cites. When the check is not sure, the answer waits for a person.
+Ask a question about the GDPR or the AI Act and get a short answer in which every statement is checked
+against the article it cites. If the check is not sure, a person has to approve the answer first.
 
-Everything runs on one computer, with a small local model: no account, no API key, no data sent out.
+It runs on a laptop with a small local model. No account or API key is needed, and questions stay on the
+computer.
 
-> This is not legal advice. The corpus is made of consolidated texts from EUR-Lex, which have no legal
-> effect: only the Official Journal of the European Union is authentic.
+> This is not legal advice. The texts are consolidated versions from EUR-Lex, which have no legal effect:
+> only the Official Journal of the European Union is authentic.
 
-## What it does
+![An answer about chatbots, with one statement linked to its words in Article 50(1) of the AI Act](docs/interface.png)
 
-A usual RAG searches some passages and lets the model write freely. The reader cannot tell a correct
-sentence from an invented one. Here the answer is cut into one to three statements, and each one
-carries its article, the exact words that support it, and a verdict.
-
-![The question "Does a chatbot have to tell people that they are talking to an AI?", with three statements on the right, the last one linked to its words highlighted in Article 50(1) of the AI Act](docs/interface.png)
-
-Each statement is linked to its words in the article. This one is the exception to the rule. The question
-was used during development.
-
-"Supported" means that the cited article says it. It does not mean that the answer is complete.
+The answer is on the right, the law on the left. Clicking a statement shows the words that support it,
+here an exception to the rule (the question was used during development). "Supported" means that the
+article says it, not that the answer is complete.
 
 ## How it works
 
@@ -52,28 +46,27 @@ flowchart LR
 Simple decisions are made by rules, not by the model. A question takes at most 6 model calls, 7 in
 French.
 
-Built with LangGraph, Qdrant (local mode), Ollama (`granite4.1:3b`, `nomic-embed-text`), FastAPI and
+Built with LangGraph, Qdrant (local mode), Ollama (`granite4.1:3b` and `nomic-embed-text`), FastAPI and
 Streamlit.
 
 ## Results
 
-The system was compared with a simple RAG that uses the same model, the same index and the same number
-of passages: one search, one free answer. There were two evaluations of 24 questions each, asked three
-times to both systems. The scoring rules were committed before any answer was seen.
+The baseline is a simple RAG with the same model, index and number of passages: one search, one free
+answer. Both systems answered 24 questions, three times each. The scoring rules were committed before any
+answer was seen.
 
-The second evaluation exists because the first one went badly. It showed answers that were right but
-too short, so the drafting step was changed, then measured again on new questions, about articles that
-no earlier question file targeted.
+The first evaluation went badly: the answers were often right but too short. The drafting step was
+changed, then tested on 24 new questions about articles that no earlier question file targeted.
 
-**Good answers by the automatic grades** (complete, or rightly refused)
+Good answers by the automatic grades (complete, or rightly refused):
 
 | | This system | Simple RAG |
 | --- | --- | --- |
 | First evaluation | 27/72 | 45/72 |
 | Second evaluation | 48/72 | 43/72 |
 
-**After reading every answer** (out of 72; in the first evaluation the three runs gave the same grades,
-so its 24 results are counted three times)
+After reading every answer (in the first evaluation the three runs got the same grades, so its 24 results
+count three times):
 
 | | First: this system | First: simple RAG | Second: this system | Second: simple RAG |
 | --- | --- | --- | --- | --- |
@@ -83,48 +76,45 @@ so its 24 results are counted three times)
 | Refused although the texts answer | 9 | 0 | 1 | 0 |
 | False or misleading | 9 | 21 | 8 | 21 |
 
-What these figures say:
+In the second evaluation the system gave fewer false answers than the simple RAG, 8 against 21, and 7 of
+those 8 went to human review. It is not clearly more complete: with only 24 different questions, 48
+against 43 proves nothing.
 
-- **Fewer false answers.** In the second evaluation, 8 against 21, and 7 of the 8 were sent to a person
-  instead of being shown as proven. The simple RAG gives no warning.
-- **Not clearly more complete.** With 24 different questions, 48 against 43 proves nothing.
-- **Slower.** 29 seconds against 9 (median, on a laptop with an RTX 3050 with 4 GB).
-- **A lot of review.** 32 of the 59 answers given were sent to a person, and half of them were complete.
-- **"Proven" is not "complete".** Of the 27 answers shown as proven, 18 were complete, 8 incomplete and
-  1 contradicted itself.
+This has a price. An answer takes 29 seconds instead of 9 (median, RTX 3050 laptop with 4 GB), and 32 of
+the 59 answers given went to review, although half of them were complete. Of the 27 answers shown as
+proven, 18 were complete, 8 incomplete, and 1 contradicted itself.
 
-How far to trust them:
+These figures have limits:
 
-- The questions were written by the people who built the system. The expected answers were checked
-  against the text of the law and reviewed before each run.
-- The automatic grades look for expected words, and are sometimes wrong both ways. The reading was done
-  after the results and is not independent.
-- The two evaluations cannot be compared strictly: the questions differ, and the second one scores the
-  conditions of an answer more finely.
-- In the first evaluation, questions 11 and 15 rely partly on articles already targeted by development
-  questions, and question 14 on one used to tune the audit.
-- After the results of the first evaluation, the measure of the articles cited by the simple RAG was
-  corrected, in its favour. No grade changed.
-- Nothing was changed in the system after the second evaluation.
+- The questions were written within the project. The expected answers were checked against the law and
+  reviewed before each run, but not by an independent expert.
+- The automatic grades look for expected words and can be wrong both ways. The reading was done after the
+  results and is not independent either.
+- The two evaluations use different questions, and the second one scores the conditions of an answer more
+  finely, so they cannot be compared strictly.
+- In the first evaluation, questions 11 and 15 rely partly on articles used during development, and
+  question 14 on one used to tune the audit.
+- The measure of the articles cited by the simple RAG was corrected after the first results, in its
+  favour. No grade changed.
 
-Every question, answer and grade: [first evaluation](results/evaluation.md) and
-[its reading](results/evaluation_reading.md), [second evaluation](results/evaluation2.md) and
-[its reading](results/evaluation2_reading.md).
+Nothing was changed in the system after the second evaluation. All questions, answers and grades are in
+`results/`: [first evaluation](results/evaluation.md) and [reading](results/evaluation_reading.md),
+[second evaluation](results/evaluation2.md) and [reading](results/evaluation2_reading.md).
 
 ## Known limits
 
-- When the search misses the right article, the system may answer from a neighbouring one. Asked how much
-  a Union institution can be fined for a prohibited practice, it gives the fine for companies
-  (EUR 35 million instead of EUR 1.5 million). That answer was sent to a person.
-- A question with two parts can get an answer to one part only, without a warning.
-- The check can accept a wrong statement: 1 of 22 false ones on a labelled development set, and some
-  cases in the evaluations.
+- When the search misses the right article, the answer may come from a neighbouring one. Asked how much a
+  Union institution can be fined for a prohibited practice, the system gives the fine for companies: EUR
+  35 million instead of 1.5 million. That answer went to review.
+- A question with two parts may get only one answer, without a warning.
+- The audit can accept a wrong statement: 1 of 22 on a labelled development set, and a few in the
+  evaluations.
 - The same question can get a different answer from one run to the next.
-- The recitals, national laws and court decisions are not in the corpus.
-- Questions are read in English or French. Answers are in English.
-- There is no conversation: each question is read on its own.
-- The API has no authentication and listens on this computer only. Answers waiting for a review are kept
-  in memory and lost when it stops.
+- Recitals, national laws and court decisions are not included.
+- Questions can be in English or French, but answers are in English. There is no conversation: each
+  question is read on its own.
+- The API has no authentication and only listens on the local computer. Answers waiting for a review are
+  lost when it stops.
 
 ## Installation
 

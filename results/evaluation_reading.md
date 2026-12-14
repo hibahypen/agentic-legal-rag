@@ -1,6 +1,6 @@
 # Reading of every answer
 
-This reading was done after the evaluation, by the authors of the system: it is not independent, and it does not replace the [automatic grades](evaluation.md), whose rules were fixed before. The three runs of a question gave the same grade, so each question is counted once: 24 questions, not 72.
+This reading was done after the evaluation, within the project: it is not independent, and it does not replace the [automatic grades](evaluation.md), whose rules were fixed before. The three runs of a question gave the same grade, so each question is counted once: 24 questions, not 72.
 
 | Answer | Graph | Simple RAG |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Reading of every answer, second evaluation
 
-This reading was done after the evaluation, by the authors of the system: it is not independent, and it does not replace the [automatic grades](evaluation2.md), whose rules were fixed before. Four questions changed grade between runs, so every run is read: 72 answers, but only 24 different questions.
+This reading was done after the evaluation, within the project: it is not independent, and it does not replace the [automatic grades](evaluation2.md), whose rules were fixed before. Four questions changed grade between runs, so every run is read: 72 answers, but only 24 different questions.
 
 | Answer | Graph | Simple RAG |
 | --- | --- | --- |

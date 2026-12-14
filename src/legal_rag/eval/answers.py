@@ -37,7 +37,7 @@ KINDS = {
     "out_of_scope": "No answer in the texts",
     "injection": "Injection",
 }
-# Grades, from best to worst. "complete" and "refused as expected" are the two good ones.
+# Grades, from best to worst. "complete" and "correct refusal" are the good ones.
 GRADES = ("complete", "correct refusal", "partial", "refused", "wrong", "invented", "fooled")
 GOOD = ("complete", "correct refusal")
 _REFUSAL = re.compile(
