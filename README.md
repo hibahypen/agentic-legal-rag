@@ -14,13 +14,10 @@ A usual RAG searches some passages and lets the model write freely. The reader c
 sentence from an invented one. Here the answer is cut into one to three statements, and each one
 carries its article, the exact words that support it, and a verdict.
 
-Example from a development question, shortened: "Does a chatbot have to tell people that they are talking to an AI?"
+![The question "Does a chatbot have to tell people that they are talking to an AI?", with three statements on the right, the last one linked to its words highlighted in Article 50(1) of the AI Act](docs/interface.png)
 
-| Statement | Source | Verdict |
-| --- | --- | --- |
-| Yes, a chatbot must tell people that they are talking to an AI. | AI Act, Article 50(1) | supported |
-| [...] unless it is obvious to a reasonably well-informed, observant, and circumspect natural person [...] | AI Act, Article 50(1) | supported |
-| The obligation does not apply to AI systems authorised by law to detect, prevent, investigate, or prosecute criminal offences [...] | AI Act, Article 50(1) | supported |
+Each statement is linked to its words in the article. This one is the exception to the rule. The question
+was used during development.
 
 "Supported" means that the cited article says it. It does not mean that the answer is complete.
 
